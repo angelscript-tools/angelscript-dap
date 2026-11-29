@@ -57,6 +57,10 @@ Open an [issue](https://github.com/angelscript-tools/angelscript-dap/issues) for
 | [angelscript-debugger-example](https://github.com/angelscript-tools/angelscript-debugger-example) | A host that shows how to use the debugger |
 | [angelscript-jit](https://github.com/angelscript-tools/angelscript-jit) | Optional JIT compiler |
 | [angelscript-engine](https://github.com/angelscript-tools/angelscript-engine) | Support for older AngelScript releases |
+| [angelscript-mcp](https://github.com/angelscript-tools/angelscript-mcp) | MCP server so AI agents check and navigate scripts |
+| [angelscript-agent-kit](https://github.com/angelscript-tools/angelscript-agent-kit) | Skill and one-step installs for Claude Code, Codex, Gemini CLI and Antigravity |
+| [tree-sitter-angelscript](https://github.com/angelscript-tools/tree-sitter-angelscript) | Tree-sitter grammar the language server uses |
+| [angelscript-api-dumper](https://github.com/angelscript-tools/angelscript-api-dumper) | Writes `.as.predefined` stubs from a running engine |
 | [asdebugger](https://github.com/Gaftherman/svencoop-asdebugger) | The Sven Co-op plugin built on this core |
 
 ## Credits
