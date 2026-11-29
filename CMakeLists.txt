@@ -24,9 +24,10 @@ include(FetchContent)
 FetchContent_Declare(
     cppdap
     GIT_REPOSITORY https://github.com/google/cppdap.git
-    GIT_TAG main
+    # google/cppdap has no release after dap-1.58.0-a, so the pin is a commit of main.
+    # scripts/patch_cppdap.py is written against this commit; re-check it when the pin moves.
+    GIT_TAG 6464cd7bd0a5639b11902055ca607b53915833fc
     GIT_SUBMODULES "third_party/json"
-    GIT_SHALLOW TRUE
 )
 set(CPPDAP_BUILD_TESTS OFF)
 FetchContent_MakeAvailable(cppdap)

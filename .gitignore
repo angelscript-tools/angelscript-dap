@@ -7,3 +7,5 @@ Thumbs.db
 .vscode-test/
 docs/images/_review/
 docs/images/_video/
+__pycache__/
+*.pyc
