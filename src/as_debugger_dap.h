@@ -4,11 +4,10 @@
 #pragma once
 
 #include <angelscript.h>
+#include <atomic>
 #include <dap/io.h>
 #include <dap/network.h>
 #include <dap/protocol.h>
-
-#include <atomic>
 #include <functional>
 #include <memory>
 #include <mutex>
@@ -23,7 +22,7 @@ class asIDBDAPClient;
 // back to an asIDBDebugger.
 class asIDBDAPServer
 {
-public:
+  public:
     // port to connect to
     int port;
     int actual_port = 0;
@@ -38,7 +37,7 @@ public:
 
     using Notice = std::function<void(const std::string&)>;
     asIDBDAPServer(int port, asIDBDebugger* debugger, std::string host = "0.0.0.0", bool fallbackPorts = true,
-                    Notice notice = {}, bool acceptLaunch = false);
+                   Notice notice = {}, bool acceptLaunch = false);
 
     virtual ~asIDBDAPServer();
 
@@ -65,24 +64,23 @@ public:
 
     // client management
 
-    template <typename T>
-    void SendEventToClient(const T& event)
+    template <typename T> void SendEventToClient(const T& event)
     {
         const dap::TypeInfo* typeinfo = dap::TypeOf<T>::type();
         SendEventToClient(typeinfo, &event);
     }
 
-protected:
+  protected:
     std::string host;
-    bool        fallbackPorts;
-    Notice      notice;
-    bool        acceptLaunch;
+    bool fallbackPorts;
+    Notice notice;
+    bool acceptLaunch;
 
     // server ptr
     std::unique_ptr<dap::net::Server> server;
 
     // connected client (thread-safe)
-    mutable std::mutex              clientMutex;
+    mutable std::mutex clientMutex;
     std::shared_ptr<asIDBDAPClient> client;
 
     void ClientConnected(const std::shared_ptr<dap::ReaderWriter>& socket);

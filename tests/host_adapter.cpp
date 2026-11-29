@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #include "as_debugger.h"
+
 #include <iostream>
 
 #ifdef AS_USE_NAMESPACE
@@ -10,16 +11,26 @@ namespace
 {
 class FakeAdapter final : public asIDBHostAdapter
 {
-public:
+  public:
     bool stringType = true;
-    bool IsStringType(asITypeInfo*) const override { return stringType; }
-    bool IsArrayType(asITypeInfo*) const override { return true; }
-    bool IsDictionaryType(asITypeInfo*) const override { return true; }
+    bool IsStringType(asITypeInfo*) const override
+    {
+        return stringType;
+    }
+    bool IsArrayType(asITypeInfo*) const override
+    {
+        return true;
+    }
+    bool IsDictionaryType(asITypeInfo*) const override
+    {
+        return true;
+    }
 
-    bool ReadString(asITypeInfo*, const void*, char* buffer, std::size_t capacity, std::size_t& length, asIDBInspection) const override
+    bool ReadString(asITypeInfo*, const void*, char* buffer, std::size_t capacity, std::size_t& length,
+                    asIDBInspection) const override
     {
         constexpr std::string_view text = "from adapter";
-        length                          = text.size();
+        length = text.size();
         if (capacity)
             buffer[text.copy(buffer, capacity - 1)] = '\0';
         return true;
@@ -43,29 +54,44 @@ public:
         return true;
     }
 
-    std::size_t ReadDictionary(const void*, asIDBDictionaryEntry*, std::size_t) const override { return 0; }
+    std::size_t ReadDictionary(const void*, asIDBDictionaryEntry*, std::size_t) const override
+    {
+        return 0;
+    }
 };
 
 class TestDebugger final : public asIDBDebugger
 {
-public:
-    explicit TestDebugger(const asIDBHostAdapter& adapter) : asIDBDebugger(nullptr, adapter) {}
-    std::string FetchSource(const char*) override { return {}; }
+  public:
+    explicit TestDebugger(const asIDBHostAdapter& adapter) : asIDBDebugger(nullptr, adapter)
+    {
+    }
+    std::string FetchSource(const char*) override
+    {
+        return {};
+    }
 
-protected:
-    void                        Suspend() override {}
-    void                        Resume() override {}
-    std::unique_ptr<asIDBCache> CreateCache(asIScriptContext*) override { return {}; }
+  protected:
+    void Suspend() override
+    {
+    }
+    void Resume() override
+    {
+    }
+    std::unique_ptr<asIDBCache> CreateCache(asIScriptContext*) override
+    {
+        return {};
+    }
 };
 } // namespace
 
 int main()
 {
-    FakeAdapter  adapter;
+    FakeAdapter adapter;
     TestDebugger debugger(adapter);
-    int          values[]{10, 27};
-    auto         variable = std::make_shared<asIDBVariable>(debugger);
-    variable->address     = {0, false, values};
+    int values[]{10, 27};
+    auto variable = std::make_shared<asIDBVariable>(debugger);
+    variable->address = {0, false, values};
 
     asIDBArrayTypeEvaluator array;
     array.Evaluate(variable);

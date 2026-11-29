@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT
 #include "std_host_adapter.h"
+
+#include <algorithm>
 #include <scriptarray.h>
 #include <scriptdictionary.h>
-#include <algorithm>
 
 BEGIN_AS_NAMESPACE
 
@@ -10,8 +11,8 @@ namespace
 {
 bool IsNativeType(asITypeInfo* type, std::string_view name, asQWORD flags)
 {
-    return type && (type->GetFlags() & flags) == flags &&
-        !(type->GetFlags() & asOBJ_SCRIPT_OBJECT) && type->GetName() == name;
+    return type && (type->GetFlags() & flags) == flags && !(type->GetFlags() & asOBJ_SCRIPT_OBJECT) &&
+           type->GetName() == name;
 }
 } // namespace
 
@@ -30,13 +31,14 @@ bool StdHostAdapter::IsDictionaryType(asITypeInfo* type) const
     return IsNativeType(type, "dictionary", asOBJ_REF | asOBJ_GC);
 }
 
-bool StdHostAdapter::ReadString(asITypeInfo* type, const void* object, char* buffer, std::size_t capacity, std::size_t& length, asIDBInspection) const
+bool StdHostAdapter::ReadString(asITypeInfo* type, const void* object, char* buffer, std::size_t capacity,
+                                std::size_t& length, asIDBInspection) const
 {
     if (!object || !IsStringType(type))
         return false;
 
     const auto& value = *static_cast<const std::string*>(object);
-    length            = value.size();
+    length = value.size();
     if (capacity != 0)
         buffer[value.copy(buffer, capacity - 1)] = '\0';
     return true;
@@ -48,7 +50,7 @@ bool StdHostAdapter::InspectArray(asITypeInfo* type, const void* object, asIDBAr
         return false;
 
     const auto* array = static_cast<const CScriptArray*>(object);
-    view              = {array->GetSize(), array->GetElementTypeId(), array, 0};
+    view = {array->GetSize(), array->GetElementTypeId(), array, 0};
     return true;
 }
 
@@ -72,13 +74,14 @@ bool StdHostAdapter::GetDictionarySize(const void* object, std::size_t& count) c
     return true;
 }
 
-std::size_t StdHostAdapter::ReadDictionary(const void* object, asIDBDictionaryEntry* entries, std::size_t capacity) const
+std::size_t StdHostAdapter::ReadDictionary(const void* object, asIDBDictionaryEntry* entries,
+                                           std::size_t capacity) const
 {
     if (!object)
         return 0;
 
     const auto& dictionary = *static_cast<const CScriptDictionary*>(object);
-    std::size_t count      = 0;
+    std::size_t count = 0;
     for (auto it = dictionary.begin(); count < capacity && it != dictionary.end(); ++it)
         entries[count++] = {it.GetKey(), it.GetTypeId(), const_cast<void*>(it.GetAddressOfValue())};
     return count;

@@ -22,14 +22,14 @@ The core links against an AngelScript target that the parent project supplies, s
 ~~~sh
 git clone --recursive https://github.com/angelscript-tools/angelscript-debugger-example.git
 cd angelscript-debugger-example
-cmake -S . -B build -G Ninja -DASDEBUGGER_DIR=<path to this checkout>
+cmake -S . -B build -G Ninja -DASDEBUGGER_DIR="<path to this checkout>" -DASDEBUGGER_BUILD_TESTS=ON
 cmake --build build
 ctest --test-dir build
 ~~~
 
 ## Style
 
-C++20 with RAII and smart pointers. Follow `.editorconfig` (4 spaces, LF). Format Python with `ruff format`.
+C++20 with RAII and smart pointers. Follow `.editorconfig` (4 spaces, LF). Format C++ with `clang-format -i` and ignore format-only commits listed in `.git-blame-ignore-revs` via `git config blame.ignoreRevsFile .git-blame-ignore-revs`. Format Python with `ruff format`.
 
 ## License
 

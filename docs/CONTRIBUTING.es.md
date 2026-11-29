@@ -22,14 +22,14 @@ El núcleo enlaza con un destino de AngelScript que aporta el proyecto padre, as
 ~~~sh
 git clone --recursive https://github.com/angelscript-tools/angelscript-debugger-example.git
 cd angelscript-debugger-example
-cmake -S . -B build -G Ninja -DASDEBUGGER_DIR=<ruta a este repositorio>
+cmake -S . -B build -G Ninja -DASDEBUGGER_DIR="<ruta a este repositorio>" -DASDEBUGGER_BUILD_TESTS=ON
 cmake --build build
 ctest --test-dir build
 ~~~
 
 ## Estilo
 
-C++20 con RAII y punteros inteligentes. Sigue `.editorconfig` (4 espacios, LF). Da formato a Python con `ruff format`.
+C++20 con RAII y punteros inteligentes. Sigue `.editorconfig` (4 espacios, LF). Da formato a C++ con `clang-format -i` e ignora los commits de solo formato listados en `.git-blame-ignore-revs` mediante `git config blame.ignoreRevsFile .git-blame-ignore-revs`. Da formato a Python con `ruff format`.
 
 ## Licencia
 

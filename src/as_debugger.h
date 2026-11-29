@@ -3,9 +3,14 @@
 
 #pragma once
 
+#include "as_debugger_host.h"
+#include "as_expr_ast.h"
+#include "as_helpers.h"
+#include "as_safe_memory.h"
+
 #include <angelscript.h>
-#include <memory>
 #include <atomic>
+#include <memory>
 #include <mutex>
 #include <optional>
 #include <set>
@@ -14,16 +19,11 @@
 #include <unordered_map>
 #include <unordered_set>
 
-#include "as_helpers.h"
-#include "as_debugger_host.h"
-#include "as_safe_memory.h"
-#include "as_expr_ast.h"
-
 BEGIN_AS_NAMESPACE
 
 struct asIDBTypeId
 {
-    int              typeId    = 0;
+    int typeId = 0;
     asETypeModifiers modifiers = asTM_NONE;
 
     constexpr bool operator==(const asIDBTypeId& other) const
@@ -32,8 +32,7 @@ struct asIDBTypeId
     }
 };
 
-template <class T>
-inline void asIDBHashCombine(size_t& seed, const T& v)
+template <class T> inline void asIDBHashCombine(size_t& seed, const T& v)
 {
     seed ^= std::hash<T>()(v) + 0x9e3779b9 + (seed << 6) + (seed >> 2);
 }
@@ -55,22 +54,19 @@ using asIDBTypeNameMap = std::unordered_map<asIDBTypeId, std::string, asIDBTypeI
 // the debugger is currently broken on a frame.
 struct asIDBVarAddr
 {
-    int   typeId   = 0;
-    bool  constant = false;
-    void* address  = nullptr;
+    int typeId = 0;
+    bool constant = false;
+    void* address = nullptr;
 
     asIDBVarAddr() = default;
 
-    constexpr asIDBVarAddr(int typeId, bool constant, void* address) :
-        typeId(typeId),
-        constant(constant),
-        address(address)
+    constexpr asIDBVarAddr(int typeId, bool constant, void* address)
+        : typeId(typeId), constant(constant), address(address)
     {
     }
     asIDBVarAddr(const asIDBVarAddr&) = default;
 
-    template <typename T>
-    T* ResolveAs(bool reference = false) const
+    template <typename T> T* ResolveAs(bool reference = false) const
     {
         if (!address)
             return nullptr;
@@ -106,16 +102,11 @@ struct asIDBVarName
 
     asIDBVarName() = default;
 
-    template <typename T>
-    asIDBVarName(T name) :
-        name(name)
+    template <typename T> asIDBVarName(T name) : name(name)
     {
     }
 
-    template <typename Ta, typename Tb>
-    asIDBVarName(Ta ns, Tb name) :
-        name(name),
-        ns(ns)
+    template <typename Ta, typename Tb> asIDBVarName(Ta ns, Tb name) : name(name), ns(ns)
     {
     }
 
@@ -140,12 +131,12 @@ class asIDBDebugger;
 // a variable for the debugger.
 struct asIDBVariable
 {
-    using Ptr        = std::shared_ptr<asIDBVariable>;
-    using WeakPtr    = std::weak_ptr<asIDBVariable>;
+    using Ptr = std::shared_ptr<asIDBVariable>;
+    using WeakPtr = std::weak_ptr<asIDBVariable>;
     using WeakVector = std::vector<WeakPtr>;
-    using Vector     = std::vector<Ptr>;
-    using Map        = std::unordered_map<int64_t, WeakPtr>;
-    using Set        = std::unordered_set<Ptr>;
+    using Vector = std::vector<Ptr>;
+    using Map = std::unordered_map<int64_t, WeakPtr>;
+    using Set = std::unordered_set<Ptr>;
 
     struct Less
     {
@@ -163,7 +154,7 @@ struct asIDBVariable
     using SortedSet = std::set<Ptr, Less>;
 
     asIDBDebugger& dbg;
-    WeakPtr        ptr;
+    WeakPtr ptr;
 
     asIDBVarName identifier;
     // if we are owned by another variable,
@@ -176,27 +167,26 @@ struct asIDBVariable
     asIDBVarAddr address{};
 
     // these are only available after `evaluated` is true.
-    bool             evaluated  = false;
-    bool             expandable = false;
-    std::string      value;
+    bool evaluated = false;
+    bool expandable = false;
+    std::string value;
     std::string_view typeName;
-    asIDBValue       stackValue;
+    asIDBValue stackValue;
 
     // if it's a getter, this will be set.
     asIScriptFunction* getter = nullptr;
-    Ptr                get_evaluated;
+    Ptr get_evaluated;
 
     // automatically set after evaluation if
     // expandable is true.
     std::optional<int64_t> expandRefId{};
 
     // named properties & indexed variables
-    bool      expanded = false;
+    bool expanded = false;
     SortedSet namedProps;
-    Vector    indexedProps;
+    Vector indexedProps;
 
-    asIDBVariable(asIDBDebugger& dbg) :
-        dbg(dbg)
+    asIDBVariable(asIDBDebugger& dbg) : dbg(dbg)
     {
     }
 
@@ -218,28 +208,28 @@ constexpr uint32_t SCOPE_SYSTEM = (uint32_t)-1;
 // A scope contains variables.
 struct asIDBScope
 {
-    uint32_t           offset; // offset in stack fetches (GetVar, etc)
+    uint32_t offset; // offset in stack fetches (GetVar, etc)
     asIDBVariable::Ptr parameters;
     asIDBVariable::Ptr locals;
     asIDBVariable::Ptr registers; // "temporaries"
 
     std::unordered_map<uint32_t, asIDBVariable::WeakPtr> local_by_index;
-    asIDBVariable::WeakPtr                               this_ptr;
+    asIDBVariable::WeakPtr this_ptr;
 
     asIDBScope(asUINT offset, asIDBDebugger& dbg, asIScriptFunction* function);
 
-private:
+  private:
     void CalcLocals(asIDBDebugger& dbg, asIScriptFunction* function, asIDBVariable::Ptr& container);
 };
 
 struct asIDBCallStackEntry
 {
-    int64_t            id; // unique id during debugging
-    std::string        declaration;
-    std::string_view   section;
-    int                row, column;
+    int64_t id; // unique id during debugging
+    std::string declaration;
+    std::string_view section;
+    int row, column;
     asIScriptFunction* func = nullptr;
-    asIDBScope         scope;
+    asIDBScope scope;
 };
 
 using asIDBCallStackVector = std::vector<asIDBCallStackEntry>;
@@ -249,7 +239,7 @@ using asIDBCallStackVector = std::vector<asIDBCallStackEntry>;
 // the value of, or the children/entries of, a var.
 class asIDBTypeEvaluator
 {
-public:
+  public:
     // evaluate the given variable.
     virtual void Evaluate(asIDBVariable::Ptr var) const
     {
@@ -264,21 +254,20 @@ public:
 
 // built-in evaluators you can extend for
 // making custom evaluators.
-template <typename T>
-class asIDBPrimitiveTypeEvaluator : public asIDBTypeEvaluator
+template <typename T> class asIDBPrimitiveTypeEvaluator : public asIDBTypeEvaluator
 {
-public:
+  public:
     virtual void Evaluate(asIDBVariable::Ptr var) const override;
 };
 
 class asIDBObjectTypeEvaluator : public asIDBTypeEvaluator
 {
-public:
+  public:
     virtual void Evaluate(asIDBVariable::Ptr var) const override;
 
     virtual void Expand(asIDBVariable::Ptr var) const override;
 
-protected:
+  protected:
     // convenience function that queries the properties of the given
     // address (and object, if set) of the given type.
     void QueryVariableProperties(asIDBVariable::Ptr var) const;
@@ -302,14 +291,14 @@ protected:
 
 class asIDBArrayTypeEvaluator : public asIDBTypeEvaluator
 {
-public:
+  public:
     virtual void Evaluate(asIDBVariable::Ptr var) const override;
     virtual void Expand(asIDBVariable::Ptr var) const override;
 };
 
 class asIDBDictionaryTypeEvaluator : public asIDBTypeEvaluator
 {
-public:
+  public:
     virtual void Evaluate(asIDBVariable::Ptr var) const override;
     virtual void Expand(asIDBVariable::Ptr var) const override;
 };
@@ -322,12 +311,12 @@ public:
 // destroyed.
 class asIDBCache
 {
-private:
-    asIDBCache()                             = delete;
-    asIDBCache(const asIDBCache&)            = delete;
+  private:
+    asIDBCache() = delete;
+    asIDBCache(const asIDBCache&) = delete;
     asIDBCache& operator=(const asIDBCache&) = delete;
 
-public:
+  public:
     // the main context this cache is hooked to.
     // this will be reset to null if the context
     // is unhooked.
@@ -340,10 +329,10 @@ public:
     asIDBCallStackVector call_stack;
 
     // cached globals
-    asIDBVariable::Ptr                                       globals;
+    asIDBVariable::Ptr globals;
     std::unordered_map<asIScriptModule*, asIDBVariable::Ptr> module_globals;
-    asIDBVariable::Ptr                                       engine_globals;
-    asIDBVariable::Ptr                                       other_modules_container;
+    asIDBVariable::Ptr engine_globals;
+    asIDBVariable::Ptr other_modules_container;
 
     // cached set of variables
     asIDBVariable::Set variables;
@@ -354,9 +343,7 @@ public:
     // ptr back to debugger
     asIDBDebugger& dbg;
 
-    inline asIDBCache(asIDBDebugger& dbg, asIScriptContext* ctx) :
-        dbg(dbg),
-        ctx(ctx)
+    inline asIDBCache(asIDBDebugger& dbg, asIScriptContext* ctx) : dbg(dbg), ctx(ctx)
     {
         ctx->AddRef();
     }
@@ -374,8 +361,8 @@ public:
     virtual void CacheGlobals();
 
     // cache module globals and engine properties separately
-    virtual void               CacheGlobalsForModule(asIScriptModule* module);
-    virtual void               CacheEngineGlobals();
+    virtual void CacheGlobalsForModule(asIScriptModule* module);
+    virtual void CacheEngineGlobals();
     virtual asIDBVariable::Ptr GetModuleGlobals(asIScriptModule* module);
     virtual asIDBVariable::Ptr GetEngineGlobals();
     virtual asIDBVariable::Ptr GetOtherModules(asIScriptModule* activeModule);
@@ -393,7 +380,8 @@ public:
 
     // for the given type + property data, fetch the address of the
     // value that this property points to.
-    virtual void* ResolvePropertyAddress(const asIDBVarAddr& id, int propertyIndex, int offset, int compositeOffset, bool isCompositeIndirect);
+    virtual void* ResolvePropertyAddress(const asIDBVarAddr& id, int propertyIndex, int offset, int compositeOffset,
+                                         bool isCompositeIndirect);
 
     // fetch an evaluator for the given resolved address.
     // the built-in implementation only handles a few base evaluators.
@@ -422,7 +410,7 @@ public:
     //   Only uint indices are supported. You may also optionally select which
     //   value to retrieve from multiple opValue implementations; if not specified
     //   it will default to zero (that is to say, [0] and [0,0] are equivalent).
-    virtual asIDBExpected<asIDBVariable::WeakPtr> ResolveExpression(std::string_view   expr,
+    virtual asIDBExpected<asIDBVariable::WeakPtr> ResolveExpression(std::string_view expr,
                                                                     std::optional<int> stack_index);
 
     // Resolve the remainder of a sub-expression; see ResolveExpression
@@ -435,24 +423,24 @@ public:
     asIDBVariable::Ptr CreateVariable()
     {
         asIDBVariable::Ptr ptr = std::make_shared<asIDBVariable>(dbg);
-        ptr->ptr               = ptr;
+        ptr->ptr = ptr;
         return *variables.emplace(ptr).first;
     }
 };
 
 struct asIDBBreakpoint
 {
-    int                   line;
-    std::optional<int>    column;
-    std::string           condition;
-    std::string           hitCondition;
-    std::string           logMessage;
-    mutable int           hitCount = 0;
-    as_expr::NodePtr      conditionAst;
-    std::string           conditionError;
+    int line;
+    std::optional<int> column;
+    std::string condition;
+    std::string hitCondition;
+    std::string logMessage;
+    mutable int hitCount = 0;
+    as_expr::NodePtr conditionAst;
+    std::string conditionError;
     as_expr::HitCondition hitRule;
-    as_expr::LogTemplate  logTemplate;
-    mutable bool          warnedError = false;
+    as_expr::LogTemplate logTemplate;
+    mutable bool warnedError = false;
 };
 
 using asIDBSectionBreakpoints = std::vector<asIDBBreakpoint>;
@@ -483,11 +471,9 @@ struct asIDBLineCol
 struct asIDBSource
 {
     std::string section;
-    uint64_t    ref;
+    uint64_t ref;
 
-    asIDBSource(std::string_view v, uint64_t ref) :
-        section(v),
-        ref(ref)
+    asIDBSource(std::string_view v, uint64_t ref) : section(v), ref(ref)
     {
     }
 
@@ -511,18 +497,21 @@ struct asIDBSource
         }
     };
 
-    inline bool operator<(const std::string_view& a) const { return section < a; }
+    inline bool operator<(const std::string_view& a) const
+    {
+        return section < a;
+    }
 };
 
-using asIDBSectionSet             = std::set<asIDBSource, asIDBSource::LessComparator>;
-using asIDBEngineSet              = std::unordered_set<asIScriptEngine*>;
+using asIDBSectionSet = std::set<asIDBSource, asIDBSource::LessComparator>;
+using asIDBEngineSet = std::unordered_set<asIScriptEngine*>;
 using asIDBPotentialBreakpointMap = std::unordered_map<std::string_view, std::set<asIDBLineCol, std::less<>>>;
 
 // The workspace is contains information about the
 // "project" that the debugger is operating within.
 /*abstract*/ class asIDBWorkspace
 {
-public:
+  public:
     // sections that this workspace is working with
     asIDBSectionSet sections;
 
@@ -542,7 +531,9 @@ public:
                 this->engines.insert(engine);
     }
 
-    virtual ~asIDBWorkspace() {}
+    virtual ~asIDBWorkspace()
+    {
+    }
 
     virtual void AddSection(std::string_view section)
     {
@@ -563,14 +554,21 @@ public:
     virtual bool SectionIsVirtual(const std::string_view v) const = 0;
 
     // Declaration-only files do not map to executable script sections.
-    virtual bool IsDeclarationOnlySource(std::string_view) const { return false; }
+    virtual bool IsDeclarationOnlySource(std::string_view) const
+    {
+        return false;
+    }
 
     // return the full section source of the given section.
     virtual std::string SectionSource(const std::string_view v) const = 0;
 
     // compile / refresh script sources from registered engines
-    virtual void CompileScriptSources() {}
-    virtual void CompileBreakpointPositions() {}
+    virtual void CompileScriptSources()
+    {
+    }
+    virtual void CompileBreakpointPositions()
+    {
+    }
 };
 
 // A basic workspace that expects the sources go into
@@ -581,10 +579,9 @@ class asIDBFileWorkspace : public asIDBWorkspace
     // base path for the workspace
     std::string base_path;
 
-public:
-    asIDBFileWorkspace(std::string_view base_path, std::initializer_list<asIScriptEngine*> engines) :
-        asIDBWorkspace(engines),
-        base_path(base_path)
+  public:
+    asIDBFileWorkspace(std::string_view base_path, std::initializer_list<asIScriptEngine*> engines)
+        : asIDBWorkspace(engines), base_path(base_path)
     {
         for (auto& engine : engines)
             if (engine)
@@ -608,7 +605,7 @@ public:
 
     virtual std::string SectionSource(const std::string_view v) const override;
 
-private:
+  private:
     void CompileScriptSources() override;
     void CompileBreakpointPositions() override;
 };
@@ -623,20 +620,20 @@ using asIDBBreakpointMap = std::unordered_map<std::string_view, asIDBSectionBrea
 // contexts are still attached to it.
 /*abstract*/ class asIDBDebugger
 {
-public:
+  public:
     // mutex for shared state, like the cache and breakpoints.
     std::recursive_mutex mutex;
 
     // next action to perform
-    asIDBAction action     = asIDBAction::None;
-    asUINT      stack_size = 0; // for certain actions (like Step Over) we have to know
-                                // the size of the old stack.
+    asIDBAction action = asIDBAction::None;
+    asUINT stack_size = 0; // for certain actions (like Step Over) we have to know
+                           // the size of the old stack.
 
     // Active context and function being stepped, to prevent stepping
     // in one module from accidentally catching execution in another module's context
-    asIScriptContext* stepping_context     = nullptr;
-    int               stepping_function_id = -1;
-    asIDBAction       last_break_action    = asIDBAction::None;
+    asIScriptContext* stepping_context = nullptr;
+    int stepping_function_id = -1;
+    asIDBAction last_break_action = asIDBAction::None;
 
     // Filter exceptions: only pause if explicitly requested by DAP client
     bool break_on_exceptions = false;
@@ -645,22 +642,22 @@ public:
     // (used to prevent infinite loops)
     std::atomic_bool internal_execution = false;
 
-    asIDBWorkspace*                 workspace;
-    const asIDBHostAdapter&         hostAdapter;
-    asIDBBreakpointMap              breakpoints;
+    asIDBWorkspace* workspace;
+    const asIDBHostAdapter& hostAdapter;
+    asIDBBreakpointMap breakpoints;
     asIDBSectionFunctionBreakpoints function_breakpoints;
 
     // Fast lookup caches for LineCallback to avoid any work on sections without breakpoints
-    std::unordered_set<std::string>       bp_section_cache;
-    std::unordered_set<std::string>       bp_negative_cache;
+    std::unordered_set<std::string> bp_section_cache;
+    std::unordered_set<std::string> bp_negative_cache;
     std::array<std::atomic<uint64_t>, 64> line_bitmap{};
-    void                                  ClearBreakpointCaches();
-    void                                  RebuildLineBitmapLocked();
+    void ClearBreakpointCaches();
+    void RebuildLineBitmapLocked();
 
     std::string last_exception_description;
     std::string last_exception_callstack;
-    bool        is_exception_break = false;
-    void        HandleNativeBindingError(asIScriptContext* ctx, const char* msg);
+    bool is_exception_break = false;
+    void HandleNativeBindingError(asIScriptContext* ctx, const char* msg);
 
     // cache for the current active broken state.
     // the cache is only kept for the duration of
@@ -671,9 +668,8 @@ public:
     // current frame offset for use by the cache
     std::atomic_int64_t frame_offset = 0;
 
-    asIDBDebugger(asIDBWorkspace* workspace, const asIDBHostAdapter& adapter) :
-        workspace(workspace),
-        hostAdapter(adapter)
+    asIDBDebugger(asIDBWorkspace* workspace, const asIDBHostAdapter& adapter)
+        : workspace(workspace), hostAdapter(adapter)
     {
     }
 
@@ -682,10 +678,12 @@ public:
     }
 
     std::unordered_set<asIScriptContext*> hooked_contexts;
-    void                                  HookContextOnce(asIScriptContext* ctx);
-    void                                  ClearHookedContexts();
+    void HookContextOnce(asIScriptContext* ctx);
+    void ClearHookedContexts();
 
-    virtual void SendLogOutput(const std::string& msg) {}
+    virtual void SendLogOutput(const std::string& msg)
+    {
+    }
 
     // hooks the context onto the debugger; this will
     // reset the cache, and unhook the previous context
@@ -710,7 +708,7 @@ public:
 
     // atomic flag for lockless fast-path check in Hooked_Execute
     std::atomic<bool> has_work_atomic{false};
-    void              UpdateHasWorkAtomic();
+    void UpdateHasWorkAtomic();
 
     // debugger operations; these set the next breakpoint,
     // clear the cache context and call Resume.
@@ -724,8 +722,10 @@ public:
     // FIXME: can we move this to cache?
     virtual std::string FetchSource(const char* section) = 0;
 
-protected:
-    virtual void OnDebugBreak(asIScriptContext*) {}
+  protected:
+    virtual void OnDebugBreak(asIScriptContext*)
+    {
+    }
 
     // called when the debugger is being asked to pause.
     // don't call directly, use DebugBreak.

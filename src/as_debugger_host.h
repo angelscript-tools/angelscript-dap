@@ -27,47 +27,53 @@ enum class asIDBInspection
 
 struct asIDBArrayView
 {
-    std::size_t count         = 0;
-    int         elementTypeId = 0;
+    std::size_t count = 0;
+    int elementTypeId = 0;
     // Opaque adapter state. The debugger uses only count and elementTypeId.
     const void* storage = nullptr;
-    std::size_t stride  = 0;
+    std::size_t stride = 0;
 };
 
 struct asIDBDictionaryEntry
 {
     std::string key;
-    int         typeId;
-    void*       address;
+    int typeId;
+    void* address;
 };
 
 class asIDBHostAdapter
 {
-public:
+  public:
     virtual ~asIDBHostAdapter() = default;
 
-    virtual bool IsStringType(asITypeInfo* type) const     = 0;
-    virtual bool IsArrayType(asITypeInfo* type) const      = 0;
+    virtual bool IsStringType(asITypeInfo* type) const = 0;
+    virtual bool IsArrayType(asITypeInfo* type) const = 0;
     virtual bool IsDictionaryType(asITypeInfo* type) const = 0;
 
     // length is the full byte length. For nonzero capacity, write at most
     // capacity - 1 bytes followed by a NUL. Zero capacity queries length only.
-    virtual bool ReadString(asITypeInfo* type, const void* object, char* buffer, std::size_t capacity, std::size_t& length, asIDBInspection usage) const = 0;
+    virtual bool ReadString(asITypeInfo* type, const void* object, char* buffer, std::size_t capacity,
+                            std::size_t& length, asIDBInspection usage) const = 0;
 
-    virtual bool InspectArray(asITypeInfo* type, const void* object, asIDBArrayView& view, asIDBInspection usage) const = 0;
+    virtual bool InspectArray(asITypeInfo* type, const void* object, asIDBArrayView& view,
+                              asIDBInspection usage) const = 0;
     // Return an object address for values and a slot address for handles.
     virtual bool ReadArrayElement(const asIDBArrayView& view, std::size_t index, void*& address) const = 0;
     // Optional numeric indexing for host objects such as native vectors.
-    virtual bool ReadIndexedFloat(asITypeInfo*, const void*, std::int64_t, float&) const { return false; }
+    virtual bool ReadIndexedFloat(asITypeInfo*, const void*, std::int64_t, float&) const
+    {
+        return false;
+    }
 
     virtual bool GetDictionarySize(const void* object, std::size_t& count) const = 0;
     // Fill up to capacity entries. Addresses follow the array element convention.
-    virtual std::size_t ReadDictionary(const void* object, asIDBDictionaryEntry* entries, std::size_t capacity) const = 0;
+    virtual std::size_t ReadDictionary(const void* object, asIDBDictionaryEntry* entries,
+                                       std::size_t capacity) const = 0;
 };
 
 class asIDBHostDebugger
 {
-public:
+  public:
     asIDBHostDebugger(asIScriptEngine* engine, const asIDBHostAdapter& adapter, std::string_view sourceDirectory = ".");
     ~asIDBHostDebugger();
 
@@ -80,7 +86,7 @@ public:
     bool AttachContext(asIScriptContext* context);
     void DetachContext(asIScriptContext* context);
 
-private:
+  private:
     struct Impl;
     std::unique_ptr<Impl> impl;
 };

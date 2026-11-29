@@ -2,19 +2,20 @@
 #pragma once
 
 #include "as_debugger_host.h"
-#include "as_safe_memory.h"
 #include "as_helpers.h"
-#include <cstdint>
+#include "as_safe_memory.h"
+
+#include <algorithm>
 #include <cctype>
-#include <cstdlib>
 #include <cmath>
+#include <cstdint>
+#include <cstdlib>
+#include <memory>
+#include <optional>
+#include <sstream>
 #include <string>
 #include <string_view>
 #include <vector>
-#include <memory>
-#include <sstream>
-#include <algorithm>
-#include <optional>
 
 BEGIN_AS_NAMESPACE
 
@@ -34,19 +35,19 @@ enum class ValueKind
 
 struct Value
 {
-    ValueKind        kind = ValueKind::Null;
-    bool             bVal = false;
-    int64_t          iVal = 0;
-    uint64_t         uVal = 0;
-    double           fVal = 0.0;
-    std::string      sVal;
+    ValueKind kind = ValueKind::Null;
+    bool bVal = false;
+    int64_t iVal = 0;
+    uint64_t uVal = 0;
+    double fVal = 0.0;
+    std::string sVal;
 
     // For Address kind:
-    void*            addr     = nullptr;
-    int              typeId   = 0;
-    bool             isHandle = false;
-    asIScriptEngine* engine   = nullptr;
-    const asIDBHostAdapter* adapter  = nullptr;
+    void* addr = nullptr;
+    int typeId = 0;
+    bool isHandle = false;
+    asIScriptEngine* engine = nullptr;
+    const asIDBHostAdapter* adapter = nullptr;
 
     static Value MakeNull()
     {
@@ -95,15 +96,16 @@ struct Value
         return v;
     }
 
-    static Value MakeAddress(void* ptr, int typeId, bool isHandle, asIScriptEngine* engine, const asIDBHostAdapter& adapter)
+    static Value MakeAddress(void* ptr, int typeId, bool isHandle, asIScriptEngine* engine,
+                             const asIDBHostAdapter& adapter)
     {
         Value v;
-        v.kind     = ValueKind::Address;
-        v.addr     = ptr;
-        v.typeId   = typeId;
+        v.kind = ValueKind::Address;
+        v.addr = ptr;
+        v.typeId = typeId;
         v.isHandle = isHandle;
-        v.engine   = engine;
-        v.adapter  = &adapter;
+        v.engine = engine;
+        v.adapter = &adapter;
         return v;
     }
 
@@ -122,20 +124,20 @@ struct Value
     {
         switch (kind)
         {
-            case ValueKind::Null:
-                return false;
-            case ValueKind::Bool:
-                return bVal;
-            case ValueKind::Int:
-                return iVal != 0;
-            case ValueKind::UInt:
-                return uVal != 0;
-            case ValueKind::Float:
-                return fVal != 0.0 && !std::isnan(fVal);
-            case ValueKind::String:
-                return !sVal.empty() && sVal != "false" && sVal != "0";
-            case ValueKind::Address:
-                return ResolvePointer() != nullptr;
+        case ValueKind::Null:
+            return false;
+        case ValueKind::Bool:
+            return bVal;
+        case ValueKind::Int:
+            return iVal != 0;
+        case ValueKind::UInt:
+            return uVal != 0;
+        case ValueKind::Float:
+            return fVal != 0.0 && !std::isnan(fVal);
+        case ValueKind::String:
+            return !sVal.empty() && sVal != "false" && sVal != "0";
+        case ValueKind::Address:
+            return ResolvePointer() != nullptr;
         }
         return false;
     }
@@ -149,25 +151,25 @@ struct Value
     {
         switch (kind)
         {
-            case ValueKind::Null:
-                return "null";
-            case ValueKind::Bool:
-                return "bool";
-            case ValueKind::Int:
-                return "int64";
-            case ValueKind::UInt:
-                return "uint64";
-            case ValueKind::Float:
-                return "double";
-            case ValueKind::String:
-                return "string";
-            case ValueKind::Address:
-                if (engine && typeId != 0)
-                {
-                    if (auto ti = engine->GetTypeInfoById(typeId))
-                        return ti->GetName();
-                }
-                return "object";
+        case ValueKind::Null:
+            return "null";
+        case ValueKind::Bool:
+            return "bool";
+        case ValueKind::Int:
+            return "int64";
+        case ValueKind::UInt:
+            return "uint64";
+        case ValueKind::Float:
+            return "double";
+        case ValueKind::String:
+            return "string";
+        case ValueKind::Address:
+            if (engine && typeId != 0)
+            {
+                if (auto ti = engine->GetTypeInfoById(typeId))
+                    return ti->GetName();
+            }
+            return "object";
         }
         return "unknown";
     }
@@ -184,47 +186,48 @@ struct Value
 
     bool ReadString(const void* object, char* buffer, size_t capacity, size_t& length) const
     {
-        return adapter && adapter->ReadString(GetTypeInfo(), object, buffer, capacity, length, asIDBInspection::Expression);
+        return adapter &&
+               adapter->ReadString(GetTypeInfo(), object, buffer, capacity, length, asIDBInspection::Expression);
     }
 
     std::string ToString() const
     {
         switch (kind)
         {
-            case ValueKind::Null:
+        case ValueKind::Null:
+            return "null";
+        case ValueKind::Bool:
+            return bVal ? "true" : "false";
+        case ValueKind::Int:
+            return std::to_string(iVal);
+        case ValueKind::UInt:
+            return std::to_string(uVal);
+        case ValueKind::Float:
+        {
+            std::ostringstream ss;
+            ss << fVal;
+            return ss.str();
+        }
+        case ValueKind::String:
+            return sVal;
+        case ValueKind::Address:
+        {
+            void* p = ResolvePointer();
+            if (!p)
                 return "null";
-            case ValueKind::Bool:
-                return bVal ? "true" : "false";
-            case ValueKind::Int:
-                return std::to_string(iVal);
-            case ValueKind::UInt:
-                return std::to_string(uVal);
-            case ValueKind::Float:
-            {
-                std::ostringstream ss;
-                ss << fVal;
-                return ss.str();
-            }
-            case ValueKind::String:
-                return sVal;
-            case ValueKind::Address:
-            {
-                void* p = ResolvePointer();
-                if (!p)
-                    return "null";
 
-                if (IsScriptString())
-                {
-                    char   buf[512];
-                    size_t len = 0;
-                    if (ReadString(p, buf, sizeof(buf), len))
-                        return std::string(buf, std::min(len, sizeof(buf) - 1));
-                }
-
-                std::ostringstream ss;
-                ss << "0x" << std::hex << reinterpret_cast<uintptr_t>(p);
-                return ss.str();
+            if (IsScriptString())
+            {
+                char buf[512];
+                size_t len = 0;
+                if (ReadString(p, buf, sizeof(buf), len))
+                    return std::string(buf, std::min(len, sizeof(buf) - 1));
             }
+
+            std::ostringstream ss;
+            ss << "0x" << std::hex << reinterpret_cast<uintptr_t>(p);
+            return ss.str();
+        }
         }
         return "null";
     }
@@ -241,28 +244,28 @@ struct Value
         // If it's a primitive type, read value directly:
         switch (typeId & asTYPEID_MASK_SEQNBR)
         {
-            case asTYPEID_BOOL:
-                return MakeBool(*reinterpret_cast<const bool*>(p));
-            case asTYPEID_INT8:
-                return MakeInt(*reinterpret_cast<const int8_t*>(p));
-            case asTYPEID_INT16:
-                return MakeInt(*reinterpret_cast<const int16_t*>(p));
-            case asTYPEID_INT32:
-                return MakeInt(*reinterpret_cast<const int32_t*>(p));
-            case asTYPEID_INT64:
-                return MakeInt(*reinterpret_cast<const int64_t*>(p));
-            case asTYPEID_UINT8:
-                return MakeUInt(*reinterpret_cast<const uint8_t*>(p));
-            case asTYPEID_UINT16:
-                return MakeUInt(*reinterpret_cast<const uint16_t*>(p));
-            case asTYPEID_UINT32:
-                return MakeUInt(*reinterpret_cast<const uint32_t*>(p));
-            case asTYPEID_UINT64:
-                return MakeUInt(*reinterpret_cast<const uint64_t*>(p));
-            case asTYPEID_FLOAT:
-                return MakeFloat(*reinterpret_cast<const float*>(p));
-            case asTYPEID_DOUBLE:
-                return MakeFloat(*reinterpret_cast<const double*>(p));
+        case asTYPEID_BOOL:
+            return MakeBool(*reinterpret_cast<const bool*>(p));
+        case asTYPEID_INT8:
+            return MakeInt(*reinterpret_cast<const int8_t*>(p));
+        case asTYPEID_INT16:
+            return MakeInt(*reinterpret_cast<const int16_t*>(p));
+        case asTYPEID_INT32:
+            return MakeInt(*reinterpret_cast<const int32_t*>(p));
+        case asTYPEID_INT64:
+            return MakeInt(*reinterpret_cast<const int64_t*>(p));
+        case asTYPEID_UINT8:
+            return MakeUInt(*reinterpret_cast<const uint8_t*>(p));
+        case asTYPEID_UINT16:
+            return MakeUInt(*reinterpret_cast<const uint16_t*>(p));
+        case asTYPEID_UINT32:
+            return MakeUInt(*reinterpret_cast<const uint32_t*>(p));
+        case asTYPEID_UINT64:
+            return MakeUInt(*reinterpret_cast<const uint64_t*>(p));
+        case asTYPEID_FLOAT:
+            return MakeFloat(*reinterpret_cast<const float*>(p));
+        case asTYPEID_DOUBLE:
+            return MakeFloat(*reinterpret_cast<const double*>(p));
         }
 
         // Check if string type
@@ -277,7 +280,7 @@ struct Value
                 }
                 if (IsScriptString())
                 {
-                    char   buf[512];
+                    char buf[512];
                     size_t len = 0;
                     if (ReadString(p, buf, sizeof(buf), len))
                         return MakeString(std::string(buf, std::min(len, sizeof(buf) - 1)));
@@ -291,7 +294,7 @@ struct Value
 
 class Node
 {
-public:
+  public:
     virtual ~Node() = default;
     virtual Value Evaluate(asIScriptContext* ctx, asUINT stackLevel, const asIDBHostAdapter& adapter) const = 0;
 };
@@ -301,8 +304,11 @@ using NodePtr = std::shared_ptr<Node>;
 class LiteralNode : public Node
 {
     Value m_val;
-public:
-    explicit LiteralNode(Value v) : m_val(std::move(v)) {}
+
+  public:
+    explicit LiteralNode(Value v) : m_val(std::move(v))
+    {
+    }
     Value Evaluate(asIScriptContext*, asUINT, const asIDBHostAdapter&) const override
     {
         return m_val;
@@ -313,9 +319,11 @@ class IdentifierNode : public Node
 {
     std::string m_name;
     std::string m_ns;
-public:
-    IdentifierNode(std::string name, std::string ns = "") :
-        m_name(std::move(name)), m_ns(std::move(ns)) {}
+
+  public:
+    IdentifierNode(std::string name, std::string ns = "") : m_name(std::move(name)), m_ns(std::move(ns))
+    {
+    }
 
     Value Evaluate(asIScriptContext* ctx, asUINT stackLevel, const asIDBHostAdapter& adapter) const override
     {
@@ -330,7 +338,7 @@ public:
             if (m_name == "this")
             {
                 void* thisPtr = ctx->GetThisPointer(stackLevel);
-                int   thisId  = ctx->GetThisTypeId(stackLevel);
+                int thisId = ctx->GetThisTypeId(stackLevel);
                 if (thisPtr && thisId)
                     return Value::MakeAddress(thisPtr, thisId, false, engine, adapter);
                 return Value::MakeNull();
@@ -340,23 +348,23 @@ public:
             {
                 if (!ctx->IsVarInScope(i, stackLevel))
                     continue;
-                const char* vName  = nullptr;
-                int         typeId = 0;
+                const char* vName = nullptr;
+                int typeId = 0;
                 ctx->GetVar(i, stackLevel, &vName, &typeId);
                 if (vName && m_name == vName)
                 {
                     void* addr = ctx->GetAddressOfVar(i, stackLevel);
-                    bool  isH  = (typeId & (asTYPEID_HANDLETOCONST | asTYPEID_OBJHANDLE)) != 0;
+                    bool isH = (typeId & (asTYPEID_HANDLETOCONST | asTYPEID_OBJHANDLE)) != 0;
                     return Value::MakeAddress(addr, typeId, isH, engine, adapter).DereferenceIfAddress();
                 }
             }
 
             // Step B: this properties fallback
             void* thisPtr = ctx->GetThisPointer(stackLevel);
-            int   thisId  = ctx->GetThisTypeId(stackLevel);
+            int thisId = ctx->GetThisTypeId(stackLevel);
             if (thisPtr && thisId && engine)
             {
-                Value thisVal   = Value::MakeAddress(thisPtr, thisId, false, engine, adapter);
+                Value thisVal = Value::MakeAddress(thisPtr, thisId, false, engine, adapter);
                 Value memberVal = ResolveMember(thisVal, m_name, engine, adapter);
                 if (memberVal.kind != ValueKind::Null || memberVal.addr != nullptr)
                     return memberVal.DereferenceIfAddress();
@@ -365,22 +373,22 @@ public:
 
         // Step C: Module Globals
         asIScriptFunction* func = ctx->GetFunction(stackLevel);
-        asIScriptModule*   mod  = func ? func->GetModule() : nullptr;
+        asIScriptModule* mod = func ? func->GetModule() : nullptr;
         if (mod)
         {
             const asUINT gCount = mod->GetGlobalVarCount();
             for (asUINT i = 0; i < gCount; ++i)
             {
-                const char* gName   = nullptr;
-                const char* gNs     = nullptr;
-                int         gTypeId = 0;
+                const char* gName = nullptr;
+                const char* gNs = nullptr;
+                int gTypeId = 0;
                 mod->GetGlobalVar(i, &gName, &gNs, &gTypeId);
                 if (gName && m_name == gName)
                 {
                     if (m_ns.empty() || (gNs && m_ns == gNs))
                     {
                         void* addr = mod->GetAddressOfGlobalVar(i);
-                        bool  isH  = (gTypeId & (asTYPEID_HANDLETOCONST | asTYPEID_OBJHANDLE)) != 0;
+                        bool isH = (gTypeId & (asTYPEID_HANDLETOCONST | asTYPEID_OBJHANDLE)) != 0;
                         return Value::MakeAddress(addr, gTypeId, isH, engine, adapter).DereferenceIfAddress();
                     }
                 }
@@ -396,7 +404,7 @@ public:
                     continue;
                 for (asUINT v = 0; v < enumType->GetEnumValueCount(); ++v)
                 {
-                    asIDBEnumValue val   = 0;
+                    asIDBEnumValue val = 0;
                     const char* vName = enumType->GetEnumValueByIndex(v, &val);
                     if (vName && m_name == vName)
                         return Value::MakeInt(val);
@@ -410,9 +418,9 @@ public:
             for (asUINT g = 0; g < engine->GetGlobalPropertyCount(); ++g)
             {
                 const char* propName = nullptr;
-                const char* propNs   = nullptr;
-                int         propType = 0;
-                void*       propAddr = nullptr;
+                const char* propNs = nullptr;
+                int propType = 0;
+                void* propAddr = nullptr;
                 engine->GetGlobalPropertyByIndex(g, &propName, &propNs, &propType, nullptr, nullptr, &propAddr);
                 if (propName && m_name == propName)
                 {
@@ -433,7 +441,7 @@ public:
                     continue;
                 for (asUINT v = 0; v < enumType->GetEnumValueCount(); ++v)
                 {
-                    asIDBEnumValue val   = 0;
+                    asIDBEnumValue val = 0;
                     const char* vName = enumType->GetEnumValueByIndex(v, &val);
                     if (vName && m_name == vName)
                         return Value::MakeInt(val);
@@ -444,7 +452,8 @@ public:
         return Value::MakeNull();
     }
 
-    static Value ResolveMember(const Value& objVal, const std::string& memberName, asIScriptEngine* engine, const asIDBHostAdapter& adapter);
+    static Value ResolveMember(const Value& objVal, const std::string& memberName, asIScriptEngine* engine,
+                               const asIDBHostAdapter& adapter);
 };
 
 enum class UnaryOp
@@ -460,28 +469,31 @@ class UnaryOpNode : public Node
 {
     UnaryOp m_op;
     NodePtr m_child;
-public:
-    UnaryOpNode(UnaryOp op, NodePtr child) : m_op(op), m_child(std::move(child)) {}
+
+  public:
+    UnaryOpNode(UnaryOp op, NodePtr child) : m_op(op), m_child(std::move(child))
+    {
+    }
 
     Value Evaluate(asIScriptContext* ctx, asUINT stackLevel, const asIDBHostAdapter& adapter) const override
     {
         Value v = m_child->Evaluate(ctx, stackLevel, adapter).DereferenceIfAddress();
         switch (m_op)
         {
-            case UnaryOp::Not:
-                return Value::MakeBool(!v.IsTruthy());
-            case UnaryOp::Neg:
-                if (v.kind == ValueKind::Float)
-                    return Value::MakeFloat(-v.fVal);
-                if (v.kind == ValueKind::UInt)
-                    return Value::MakeInt(-static_cast<int64_t>(v.uVal));
-                return Value::MakeInt(-v.iVal);
-            case UnaryOp::Pos:
-                return v;
-            case UnaryOp::BitNot:
-                return Value::MakeInt(~v.iVal);
-            case UnaryOp::HandleOf:
-                return v;
+        case UnaryOp::Not:
+            return Value::MakeBool(!v.IsTruthy());
+        case UnaryOp::Neg:
+            if (v.kind == ValueKind::Float)
+                return Value::MakeFloat(-v.fVal);
+            if (v.kind == ValueKind::UInt)
+                return Value::MakeInt(-static_cast<int64_t>(v.uVal));
+            return Value::MakeInt(-v.iVal);
+        case UnaryOp::Pos:
+            return v;
+        case UnaryOp::BitNot:
+            return Value::MakeInt(~v.iVal);
+        case UnaryOp::HandleOf:
+            return v;
         }
         return Value::MakeNull();
     }
@@ -520,11 +532,14 @@ enum class BinaryOp
 class BinaryOpNode : public Node
 {
     BinaryOp m_op;
-    NodePtr  m_left;
-    NodePtr  m_right;
-public:
-    BinaryOpNode(BinaryOp op, NodePtr left, NodePtr right) :
-        m_op(op), m_left(std::move(left)), m_right(std::move(right)) {}
+    NodePtr m_left;
+    NodePtr m_right;
+
+  public:
+    BinaryOpNode(BinaryOp op, NodePtr left, NodePtr right)
+        : m_op(op), m_left(std::move(left)), m_right(std::move(right))
+    {
+    }
 
     Value Evaluate(asIScriptContext* ctx, asUINT stackLevel, const asIDBHostAdapter& adapter) const override
     {
@@ -575,8 +590,12 @@ public:
             }
             else if (l.kind == ValueKind::Float || r.kind == ValueKind::Float)
             {
-                double dL = (l.kind == ValueKind::Float) ? l.fVal : (l.kind == ValueKind::UInt ? static_cast<double>(l.uVal) : static_cast<double>(l.iVal));
-                double dR = (r.kind == ValueKind::Float) ? r.fVal : (r.kind == ValueKind::UInt ? static_cast<double>(r.uVal) : static_cast<double>(r.iVal));
+                double dL = (l.kind == ValueKind::Float) ? l.fVal
+                                                         : (l.kind == ValueKind::UInt ? static_cast<double>(l.uVal)
+                                                                                      : static_cast<double>(l.iVal));
+                double dR = (r.kind == ValueKind::Float) ? r.fVal
+                                                         : (r.kind == ValueKind::UInt ? static_cast<double>(r.uVal)
+                                                                                      : static_cast<double>(r.iVal));
                 eq = (dL == dR);
             }
             else if (l.kind == ValueKind::Bool && r.kind == ValueKind::Bool)
@@ -591,22 +610,34 @@ public:
         }
 
         // Relational '<', '<=', '>', '>='
-        if (m_op == BinaryOp::Less || m_op == BinaryOp::LessEqual ||
-            m_op == BinaryOp::Greater || m_op == BinaryOp::GreaterEqual)
+        if (m_op == BinaryOp::Less || m_op == BinaryOp::LessEqual || m_op == BinaryOp::Greater ||
+            m_op == BinaryOp::GreaterEqual)
         {
             if (l.kind == ValueKind::String && r.kind == ValueKind::String)
             {
-                if (m_op == BinaryOp::Less) return Value::MakeBool(l.sVal < r.sVal);
-                if (m_op == BinaryOp::LessEqual) return Value::MakeBool(l.sVal <= r.sVal);
-                if (m_op == BinaryOp::Greater) return Value::MakeBool(l.sVal > r.sVal);
-                if (m_op == BinaryOp::GreaterEqual) return Value::MakeBool(l.sVal >= r.sVal);
+                if (m_op == BinaryOp::Less)
+                    return Value::MakeBool(l.sVal < r.sVal);
+                if (m_op == BinaryOp::LessEqual)
+                    return Value::MakeBool(l.sVal <= r.sVal);
+                if (m_op == BinaryOp::Greater)
+                    return Value::MakeBool(l.sVal > r.sVal);
+                if (m_op == BinaryOp::GreaterEqual)
+                    return Value::MakeBool(l.sVal >= r.sVal);
             }
-            double dL = (l.kind == ValueKind::Float) ? l.fVal : (l.kind == ValueKind::UInt ? static_cast<double>(l.uVal) : static_cast<double>(l.iVal));
-            double dR = (r.kind == ValueKind::Float) ? r.fVal : (r.kind == ValueKind::UInt ? static_cast<double>(r.uVal) : static_cast<double>(r.iVal));
-            if (m_op == BinaryOp::Less) return Value::MakeBool(dL < dR);
-            if (m_op == BinaryOp::LessEqual) return Value::MakeBool(dL <= dR);
-            if (m_op == BinaryOp::Greater) return Value::MakeBool(dL > dR);
-            if (m_op == BinaryOp::GreaterEqual) return Value::MakeBool(dL >= dR);
+            double dL = (l.kind == ValueKind::Float)
+                            ? l.fVal
+                            : (l.kind == ValueKind::UInt ? static_cast<double>(l.uVal) : static_cast<double>(l.iVal));
+            double dR = (r.kind == ValueKind::Float)
+                            ? r.fVal
+                            : (r.kind == ValueKind::UInt ? static_cast<double>(r.uVal) : static_cast<double>(r.iVal));
+            if (m_op == BinaryOp::Less)
+                return Value::MakeBool(dL < dR);
+            if (m_op == BinaryOp::LessEqual)
+                return Value::MakeBool(dL <= dR);
+            if (m_op == BinaryOp::Greater)
+                return Value::MakeBool(dL > dR);
+            if (m_op == BinaryOp::GreaterEqual)
+                return Value::MakeBool(dL >= dR);
         }
 
         // Add '+' (supports string concatenation and numbers)
@@ -629,13 +660,15 @@ public:
         if (m_op == BinaryOp::Sub)
         {
             if (l.kind == ValueKind::Float || r.kind == ValueKind::Float)
-                return Value::MakeFloat((l.kind == ValueKind::Float ? l.fVal : l.iVal) - (r.kind == ValueKind::Float ? r.fVal : r.iVal));
+                return Value::MakeFloat((l.kind == ValueKind::Float ? l.fVal : l.iVal) -
+                                        (r.kind == ValueKind::Float ? r.fVal : r.iVal));
             return Value::MakeInt(l.iVal - r.iVal);
         }
         if (m_op == BinaryOp::Mul)
         {
             if (l.kind == ValueKind::Float || r.kind == ValueKind::Float)
-                return Value::MakeFloat((l.kind == ValueKind::Float ? l.fVal : l.iVal) * (r.kind == ValueKind::Float ? r.fVal : r.iVal));
+                return Value::MakeFloat((l.kind == ValueKind::Float ? l.fVal : l.iVal) *
+                                        (r.kind == ValueKind::Float ? r.fVal : r.iVal));
             return Value::MakeInt(l.iVal * r.iVal);
         }
         if (m_op == BinaryOp::Div)
@@ -643,7 +676,8 @@ public:
             if (l.kind == ValueKind::Float || r.kind == ValueKind::Float)
             {
                 double divisor = (r.kind == ValueKind::Float ? r.fVal : r.iVal);
-                return Value::MakeFloat(divisor != 0.0 ? ((l.kind == ValueKind::Float ? l.fVal : l.iVal) / divisor) : 0.0);
+                return Value::MakeFloat(divisor != 0.0 ? ((l.kind == ValueKind::Float ? l.fVal : l.iVal) / divisor)
+                                                       : 0.0);
             }
             return Value::MakeInt(r.iVal != 0 ? (l.iVal / r.iVal) : 0);
         }
@@ -653,11 +687,16 @@ public:
         }
 
         // Bitwise ops
-        if (m_op == BinaryOp::BitAnd) return Value::MakeInt(l.iVal & r.iVal);
-        if (m_op == BinaryOp::BitOr)  return Value::MakeInt(l.iVal | r.iVal);
-        if (m_op == BinaryOp::BitXor) return Value::MakeInt(l.iVal ^ r.iVal);
-        if (m_op == BinaryOp::Shl)    return Value::MakeInt(l.iVal << (r.iVal & 63));
-        if (m_op == BinaryOp::Shr)    return Value::MakeInt(l.iVal >> (r.iVal & 63));
+        if (m_op == BinaryOp::BitAnd)
+            return Value::MakeInt(l.iVal & r.iVal);
+        if (m_op == BinaryOp::BitOr)
+            return Value::MakeInt(l.iVal | r.iVal);
+        if (m_op == BinaryOp::BitXor)
+            return Value::MakeInt(l.iVal ^ r.iVal);
+        if (m_op == BinaryOp::Shl)
+            return Value::MakeInt(l.iVal << (r.iVal & 63));
+        if (m_op == BinaryOp::Shr)
+            return Value::MakeInt(l.iVal >> (r.iVal & 63));
 
         return Value::MakeNull();
     }
@@ -665,16 +704,19 @@ public:
 
 class MemberAccessNode : public Node
 {
-    NodePtr     m_target;
+    NodePtr m_target;
     std::string m_member;
-public:
-    MemberAccessNode(NodePtr target, std::string member) :
-        m_target(std::move(target)), m_member(std::move(member)) {}
+
+  public:
+    MemberAccessNode(NodePtr target, std::string member) : m_target(std::move(target)), m_member(std::move(member))
+    {
+    }
 
     Value Evaluate(asIScriptContext* ctx, asUINT stackLevel, const asIDBHostAdapter& adapter) const override
     {
         Value obj = m_target->Evaluate(ctx, stackLevel, adapter);
-        return IdentifierNode::ResolveMember(obj, m_member, ctx ? ctx->GetEngine() : nullptr, adapter).DereferenceIfAddress();
+        return IdentifierNode::ResolveMember(obj, m_member, ctx ? ctx->GetEngine() : nullptr, adapter)
+            .DereferenceIfAddress();
     }
 };
 
@@ -682,9 +724,11 @@ class IndexAccessNode : public Node
 {
     NodePtr m_target;
     NodePtr m_index;
-public:
-    IndexAccessNode(NodePtr target, NodePtr index) :
-        m_target(std::move(target)), m_index(std::move(index)) {}
+
+  public:
+    IndexAccessNode(NodePtr target, NodePtr index) : m_target(std::move(target)), m_index(std::move(index))
+    {
+    }
 
     Value Evaluate(asIScriptContext* ctx, asUINT stackLevel, const asIDBHostAdapter& adapter) const override
     {
@@ -716,7 +760,8 @@ public:
                 return Value::MakeNull();
 
             const bool isHandle = (array.elementTypeId & (asTYPEID_HANDLETOCONST | asTYPEID_OBJHANDLE)) != 0;
-            return Value::MakeAddress(element, array.elementTypeId, isHandle, obj.engine, adapter).DereferenceIfAddress();
+            return Value::MakeAddress(element, array.elementTypeId, isHandle, obj.engine, adapter)
+                .DereferenceIfAddress();
         }
 
         float value = 0.0f;
@@ -730,10 +775,12 @@ public:
 class CastNode : public Node
 {
     std::string m_typeName;
-    NodePtr     m_child;
-public:
-    CastNode(std::string typeName, NodePtr child) :
-        m_typeName(std::move(typeName)), m_child(std::move(child)) {}
+    NodePtr m_child;
+
+  public:
+    CastNode(std::string typeName, NodePtr child) : m_typeName(std::move(typeName)), m_child(std::move(child))
+    {
+    }
 
     Value Evaluate(asIScriptContext* ctx, asUINT stackLevel, const asIDBHostAdapter& adapter) const override
     {
@@ -751,20 +798,22 @@ public:
     }
 };
 
-inline Value IdentifierNode::ResolveMember(const Value& objVal, const std::string& memberName, asIScriptEngine* engine, const asIDBHostAdapter& adapter)
+inline Value IdentifierNode::ResolveMember(const Value& objVal, const std::string& memberName, asIScriptEngine* engine,
+                                           const asIDBHostAdapter& adapter)
 {
     void* objPtr = objVal.ResolvePointer();
     if (!objPtr || !engine || objVal.typeId == 0)
         return Value::MakeNull();
 
     // Zero-argument inspection whitelist on containers:
-    if (memberName == "length" || memberName == "size" || memberName == "Length" || memberName == "Size" || memberName == "getSize")
+    if (memberName == "length" || memberName == "size" || memberName == "Length" || memberName == "Size" ||
+        memberName == "getSize")
     {
         size_t len = 0;
         if (objVal.IsScriptString() && objVal.ReadString(objPtr, nullptr, 0, len))
             return Value::MakeInt(static_cast<int64_t>(len));
 
-        auto           type = objVal.GetTypeInfo();
+        auto type = objVal.GetTypeInfo();
         asIDBArrayView array;
         if (adapter.InspectArray(type, objPtr, array, asIDBInspection::Member))
             return Value::MakeInt(static_cast<int64_t>(array.count));
@@ -787,19 +836,20 @@ inline Value IdentifierNode::ResolveMember(const Value& objVal, const std::strin
         for (asUINT p = 0; p < type->GetPropertyCount(); ++p)
         {
             const char* propName = nullptr;
-            int         propTypeId = 0;
+            int propTypeId = 0;
             type->GetProperty(p, &propName, &propTypeId);
             if (propName && memberName == propName)
             {
                 void* propAddr = sObj->GetAddressOfProperty(p);
-                bool  isH = (propTypeId & (asTYPEID_HANDLETOCONST | asTYPEID_OBJHANDLE)) != 0;
+                bool isH = (propTypeId & (asTYPEID_HANDLETOCONST | asTYPEID_OBJHANDLE)) != 0;
                 return Value::MakeAddress(propAddr, propTypeId, isH, engine, adapter);
             }
         }
 
         // Backing field conventions: m_<name>, m_<CapitalName>, m_sz<Name>
         std::string capName = memberName;
-        if (!capName.empty()) capName[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(capName[0])));
+        if (!capName.empty())
+            capName[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(capName[0])));
         std::string candidate1 = "m_" + memberName;
         std::string candidate2 = "m_" + capName;
         std::string candidate3 = "m_sz" + capName;
@@ -807,13 +857,13 @@ inline Value IdentifierNode::ResolveMember(const Value& objVal, const std::strin
         for (asUINT p = 0; p < type->GetPropertyCount(); ++p)
         {
             const char* propName = nullptr;
-            int         propTypeId = 0;
+            int propTypeId = 0;
             type->GetProperty(p, &propName, &propTypeId);
             if (propName && (candidate1 == propName || candidate2 == propName || candidate3 == propName ||
                              PathEqualsCaseInsensitive(memberName, propName)))
             {
                 void* propAddr = sObj->GetAddressOfProperty(p);
-                bool  isH = (propTypeId & (asTYPEID_HANDLETOCONST | asTYPEID_OBJHANDLE)) != 0;
+                bool isH = (propTypeId & (asTYPEID_HANDLETOCONST | asTYPEID_OBJHANDLE)) != 0;
                 return Value::MakeAddress(propAddr, propTypeId, isH, engine, adapter);
             }
         }
@@ -824,11 +874,12 @@ inline Value IdentifierNode::ResolveMember(const Value& objVal, const std::strin
         for (asUINT p = 0; p < type->GetPropertyCount(); ++p)
         {
             const char* propName = nullptr;
-            int         propTypeId = 0;
-            int         offset = 0;
-            int         compositeOffset = 0;
-            bool        isCompositeIndirect = false;
-            type->GetProperty(p, &propName, &propTypeId, nullptr, nullptr, &offset, nullptr, nullptr, &compositeOffset, &isCompositeIndirect);
+            int propTypeId = 0;
+            int offset = 0;
+            int compositeOffset = 0;
+            bool isCompositeIndirect = false;
+            type->GetProperty(p, &propName, &propTypeId, nullptr, nullptr, &offset, nullptr, nullptr, &compositeOffset,
+                              &isCompositeIndirect);
             if (propName && (memberName == propName || PathEqualsCaseInsensitive(memberName, propName)))
             {
                 uint8_t* base = reinterpret_cast<uint8_t*>(objPtr);
@@ -859,8 +910,8 @@ inline Value IdentifierNode::ResolveMember(const Value& objVal, const std::strin
 class Parser
 {
     std::string_view m_src;
-    size_t           m_pos = 0;
-    std::string      m_error;
+    size_t m_pos = 0;
+    std::string m_error;
 
     char Peek() const
     {
@@ -874,8 +925,8 @@ class Parser
 
     void SkipWhitespace()
     {
-        while (m_pos < m_src.size() && (m_src[m_pos] == ' ' || m_src[m_pos] == '\t' ||
-                                        m_src[m_pos] == '\r' || m_src[m_pos] == '\n'))
+        while (m_pos < m_src.size() &&
+               (m_src[m_pos] == ' ' || m_src[m_pos] == '\t' || m_src[m_pos] == '\r' || m_src[m_pos] == '\n'))
         {
             m_pos++;
         }
@@ -892,10 +943,15 @@ class Parser
         return false;
     }
 
-public:
-    explicit Parser(std::string_view src) : m_src(src) {}
+  public:
+    explicit Parser(std::string_view src) : m_src(src)
+    {
+    }
 
-    const std::string& error() const { return m_error; }
+    const std::string& error() const
+    {
+        return m_error;
+    }
 
     NodePtr ParseExpression()
     {
@@ -913,7 +969,8 @@ public:
         SkipWhitespace();
         if (!node)
         {
-            return asIDBExpected<NodePtr>(!m_error.empty() ? std::string_view(m_error) : std::string_view("Failed to parse expression"));
+            return asIDBExpected<NodePtr>(!m_error.empty() ? std::string_view(m_error)
+                                                           : std::string_view("Failed to parse expression"));
         }
         if (m_pos < m_src.size())
         {
@@ -922,7 +979,7 @@ public:
         return node;
     }
 
-private:
+  private:
     NodePtr ParseLogicalOr()
     {
         NodePtr node = ParseLogicalAnd();
@@ -1197,9 +1254,12 @@ private:
             return node;
         }
 
-        if (Match("true"))  return std::make_shared<LiteralNode>(Value::MakeBool(true));
-        if (Match("false")) return std::make_shared<LiteralNode>(Value::MakeBool(false));
-        if (Match("null"))  return std::make_shared<LiteralNode>(Value::MakeNull());
+        if (Match("true"))
+            return std::make_shared<LiteralNode>(Value::MakeBool(true));
+        if (Match("false"))
+            return std::make_shared<LiteralNode>(Value::MakeBool(false));
+        if (Match("null"))
+            return std::make_shared<LiteralNode>(Value::MakeNull());
 
         // String Literal "..."
         if (Peek() == '"')
@@ -1212,10 +1272,14 @@ private:
                 if (c == '\\' && Peek())
                 {
                     char esc = Get();
-                    if (esc == 'n') s += '\n';
-                    else if (esc == 'r') s += '\r';
-                    else if (esc == 't') s += '\t';
-                    else s += esc;
+                    if (esc == 'n')
+                        s += '\n';
+                    else if (esc == 'r')
+                        s += '\r';
+                    else if (esc == 't')
+                        s += '\t';
+                    else
+                        s += esc;
                 }
                 else
                 {
@@ -1244,7 +1308,8 @@ private:
             bool isFloat = false;
             while (std::isdigit(static_cast<unsigned char>(Peek())) || Peek() == '.')
             {
-                if (Peek() == '.') isFloat = true;
+                if (Peek() == '.')
+                    isFloat = true;
                 Get();
             }
             if (Peek() == 'f' || Peek() == 'F')
@@ -1302,8 +1367,8 @@ enum class HitOp
 
 struct HitCondition
 {
-    HitOp op     = HitOp::AlwaysTrue;
-    int   target = 0;
+    HitOp op = HitOp::AlwaysTrue;
+    int target = 0;
 
     static HitCondition Parse(std::string_view cond)
     {
@@ -1366,15 +1431,24 @@ struct HitCondition
     {
         switch (op)
         {
-            case HitOp::AlwaysTrue:   return true;
-            case HitOp::Exact:        return hitCount == target;
-            case HitOp::Equal:        return hitCount == target;
-            case HitOp::NotEqual:     return hitCount != target;
-            case HitOp::Greater:      return hitCount > target;
-            case HitOp::GreaterEqual: return hitCount >= target;
-            case HitOp::Less:         return hitCount < target;
-            case HitOp::LessEqual:    return hitCount <= target;
-            case HitOp::Modulo:       return target > 0 && (hitCount % target == 0);
+        case HitOp::AlwaysTrue:
+            return true;
+        case HitOp::Exact:
+            return hitCount == target;
+        case HitOp::Equal:
+            return hitCount == target;
+        case HitOp::NotEqual:
+            return hitCount != target;
+        case HitOp::Greater:
+            return hitCount > target;
+        case HitOp::GreaterEqual:
+            return hitCount >= target;
+        case HitOp::Less:
+            return hitCount < target;
+        case HitOp::LessEqual:
+            return hitCount <= target;
+        case HitOp::Modulo:
+            return target > 0 && (hitCount % target == 0);
         }
         return true;
     }
@@ -1385,9 +1459,9 @@ struct LogTemplate
 {
     struct Segment
     {
-        bool        isExpr = false;
+        bool isExpr = false;
         std::string text;
-        NodePtr     ast;
+        NodePtr ast;
     };
 
     std::vector<Segment> segments;

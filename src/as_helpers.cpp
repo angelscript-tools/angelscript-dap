@@ -2,13 +2,12 @@
 // see https://github.com/Paril/angelscript-debugger
 
 #include "as_helpers.h"
+
 #include <stdexcept>
 
 BEGIN_AS_NAMESPACE
 
-asIDBValue::asIDBValue(asIScriptEngine* engine, void* ptr, int typeId, bool reference) :
-    engine(engine),
-    typeId(typeId)
+asIDBValue::asIDBValue(asIScriptEngine* engine, void* ptr, int typeId, bool reference) : engine(engine), typeId(typeId)
 {
     if (!typeId)
         return;
@@ -33,15 +32,12 @@ asIDBValue::asIDBValue(asIScriptEngine* engine, void* ptr, int typeId, bool refe
     else
     {
         value.u64 = 0;
-        int size  = engine->GetSizeOfPrimitiveType(typeId);
+        int size = engine->GetSizeOfPrimitiveType(typeId);
         memcpy(&value.u64, ptr, size);
     }
 }
 
-asIDBValue::asIDBValue(const asIDBValue& other) :
-    engine(other.engine),
-    typeId(other.typeId),
-    type(other.type)
+asIDBValue::asIDBValue(const asIDBValue& other) : engine(other.engine), typeId(other.typeId), type(other.type)
 {
     if (!typeId)
         return;
@@ -62,26 +58,23 @@ asIDBValue::asIDBValue(const asIDBValue& other) :
         value.u64 = other.value.u64;
 }
 
-asIDBValue::asIDBValue(asIDBValue&& other) noexcept :
-    engine(other.engine),
-    typeId(other.typeId),
-    type(other.type)
+asIDBValue::asIDBValue(asIDBValue&& other) noexcept : engine(other.engine), typeId(other.typeId), type(other.type)
 {
     if (!typeId)
         return;
 
     value.u64 = other.value.u64;
 
-    other.type      = nullptr;
-    other.typeId    = 0;
+    other.type = nullptr;
+    other.typeId = 0;
     other.value.u64 = 0;
 }
 
 asIDBValue& asIDBValue::operator=(const asIDBValue& other)
 {
-    engine    = other.engine;
-    typeId    = other.typeId;
-    type      = other.type;
+    engine = other.engine;
+    typeId = other.typeId;
+    type = other.type;
     value.u64 = 0;
 
     if (!typeId)
@@ -107,9 +100,9 @@ asIDBValue& asIDBValue::operator=(const asIDBValue& other)
 
 asIDBValue& asIDBValue::operator=(asIDBValue&& other) noexcept
 {
-    engine    = other.engine;
-    typeId    = other.typeId;
-    type      = other.type;
+    engine = other.engine;
+    typeId = other.typeId;
+    type = other.type;
     value.u64 = 0;
 
     if (!typeId)
@@ -117,8 +110,8 @@ asIDBValue& asIDBValue::operator=(asIDBValue&& other) noexcept
 
     value.u64 = other.value.u64;
 
-    other.type      = nullptr;
-    other.typeId    = 0;
+    other.type = nullptr;
+    other.typeId = 0;
     other.value.u64 = 0;
 
     return *this;
@@ -137,8 +130,8 @@ void asIDBValue::Release()
     if (type)
         type->Release();
 
-    type      = nullptr;
-    typeId    = 0;
+    type = nullptr;
+    typeId = 0;
     value.u64 = 0;
 }
 
@@ -146,8 +139,7 @@ void asIDBValue::SetArgument(asIScriptContext* ctx, asUINT index) const
 {
     if (typeId & asTYPEID_MASK_OBJECT)
         ctx->SetArgObject(index, GetPointer<void*>());
-    else if (typeId == asTYPEID_BOOL || typeId == asTYPEID_INT8 ||
-             typeId == asTYPEID_UINT8)
+    else if (typeId == asTYPEID_BOOL || typeId == asTYPEID_INT8 || typeId == asTYPEID_UINT8)
         ctx->SetArgByte(index, *GetPointer<uint8_t>());
     else if (typeId == asTYPEID_INT16 || typeId == asTYPEID_UINT16)
         ctx->SetArgWord(index, *GetPointer<uint16_t>());
@@ -167,12 +159,10 @@ void asIDBValue::SetArgument(asIScriptContext* ctx, asUINT index) const
 #endif
 }
 
-asIDBObjectIteratorHelper::asIDBObjectIteratorHelper(asITypeInfo* type, void* obj) :
-    type(type),
-    obj(obj),
-    opForBegin(type ? type->GetMethodByName("opForBegin") : nullptr),
-    opForEnd(type ? type->GetMethodByName("opForEnd") : nullptr),
-    opForNext(type ? type->GetMethodByName("opForNext") : nullptr)
+asIDBObjectIteratorHelper::asIDBObjectIteratorHelper(asITypeInfo* type, void* obj)
+    : type(type), obj(obj), opForBegin(type ? type->GetMethodByName("opForBegin") : nullptr),
+      opForEnd(type ? type->GetMethodByName("opForEnd") : nullptr),
+      opForNext(type ? type->GetMethodByName("opForNext") : nullptr)
 {
     if (!type || !obj || !Validate())
     {
@@ -207,7 +197,7 @@ asIDBValue asIDBObjectIteratorHelper::Begin(asIScriptContext* ctx) const
     ctx->Execute();
 
     asDWORD flags;
-    int     typeId = opForBegin->GetReturnTypeId(&flags);
+    int typeId = opForBegin->GetReturnTypeId(&flags);
     return asIDBValue(ctx->GetEngine(), ctx->GetAddressOfReturnValue(), typeId, (asETypeModifiers)flags);
 }
 
@@ -227,7 +217,7 @@ asIDBValue asIDBObjectIteratorHelper::Next(asIScriptContext* ctx, const asIDBVal
     ctx->Execute();
 
     asDWORD flags;
-    int     typeId = opForBegin->GetReturnTypeId(&flags);
+    int typeId = opForBegin->GetReturnTypeId(&flags);
     return asIDBValue(ctx->GetEngine(), ctx->GetAddressOfReturnValue(), typeId, (asETypeModifiers)flags);
 }
 
@@ -246,7 +236,8 @@ size_t asIDBObjectIteratorHelper::CalculateLength(asIScriptContext* ctx) const
 
     size_t length = 0;
     constexpr size_t MAX_ITER = 10000;
-    for (auto it = Begin(ctx); !End(ctx, it) && length < MAX_ITER; length++, it = Next(ctx, it));
+    for (auto it = Begin(ctx); !End(ctx, it) && length < MAX_ITER; length++, it = Next(ctx, it))
+        ;
 
     ctx->PopState();
     return length;

@@ -41,7 +41,9 @@ inline bool PathEndsWithCaseInsensitive(std::string_view full, std::string_view 
     size_t offset = full.length() - suffix.length();
     for (size_t i = 0; i < suffix.length(); ++i)
     {
-        char ca = (full[offset + i] == '\\') ? '/' : static_cast<char>(std::tolower(static_cast<unsigned char>(full[offset + i])));
+        char ca = (full[offset + i] == '\\')
+                      ? '/'
+                      : static_cast<char>(std::tolower(static_cast<unsigned char>(full[offset + i])));
         char cb = (suffix[i] == '\\') ? '/' : static_cast<char>(std::tolower(static_cast<unsigned char>(suffix[i])));
         if (ca != cb)
             return false;
@@ -90,39 +92,34 @@ using asIDBEnumValue = int;
 #endif
 
 // simple std::expected-like
-template <typename T>
-struct asIDBExpected
+template <typename T> struct asIDBExpected
 {
-private:
+  private:
     std::variant<std::string_view, T> data;
 
-public:
-    constexpr asIDBExpected() :
-        data("unknown error")
+  public:
+    constexpr asIDBExpected() : data("unknown error")
     {
     }
 
-    constexpr asIDBExpected(const std::string_view v) :
-        data(std::in_place_index<0>, v)
+    constexpr asIDBExpected(const std::string_view v) : data(std::in_place_index<0>, v)
     {
     }
 
-    constexpr asIDBExpected(T&& v) :
-        data(std::in_place_index<1>, std::move(v))
+    constexpr asIDBExpected(T&& v) : data(std::in_place_index<1>, std::move(v))
     {
     }
 
-    constexpr asIDBExpected(const T& v) :
-        data(std::in_place_index<1>, v)
+    constexpr asIDBExpected(const T& v) : data(std::in_place_index<1>, v)
     {
     }
 
     constexpr asIDBExpected(asIDBExpected<void>&& v);
 
-    asIDBExpected(const asIDBExpected<T>&)            = default;
-    asIDBExpected(asIDBExpected<T>&&)                 = default;
+    asIDBExpected(const asIDBExpected<T>&) = default;
+    asIDBExpected(asIDBExpected<T>&&) = default;
     asIDBExpected& operator=(const asIDBExpected<T>&) = default;
-    asIDBExpected& operator=(asIDBExpected<T>&&)      = default;
+    asIDBExpected& operator=(asIDBExpected<T>&&) = default;
 
     constexpr asIDBExpected& operator=(const T& v)
     {
@@ -159,20 +156,17 @@ public:
     }
 };
 
-template <>
-struct asIDBExpected<void>
+template <> struct asIDBExpected<void>
 {
-private:
+  private:
     std::string_view err;
 
-public:
-    constexpr asIDBExpected() :
-        err("unknown error")
+  public:
+    constexpr asIDBExpected() : err("unknown error")
     {
     }
 
-    constexpr asIDBExpected(const std::string_view v) :
-        err(v)
+    constexpr asIDBExpected(const std::string_view v) : err(v)
     {
     }
 
@@ -183,33 +177,31 @@ public:
 };
 
 template <typename T>
-constexpr asIDBExpected<T>::asIDBExpected(asIDBExpected<void>&& v) :
-    data(std::in_place_index<0>, v.error())
+constexpr asIDBExpected<T>::asIDBExpected(asIDBExpected<void>&& v) : data(std::in_place_index<0>, v.error())
 {
 }
 
-template <class E>
-asIDBExpected(E) -> asIDBExpected<void>;
+template <class E> asIDBExpected(E) -> asIDBExpected<void>;
 
 // helper class that is similar to an any,
 // storing a value of any type returned by AS
 // and managing the ref count.
 struct asIDBValue
 {
-public:
+  public:
     asIScriptEngine* engine = nullptr;
-    int              typeId = 0;
-    asITypeInfo*     type   = nullptr;
+    int typeId = 0;
+    asITypeInfo* type = nullptr;
 
     union
     {
-        asBYTE  u8;
-        asWORD  u16;
+        asBYTE u8;
+        asWORD u16;
         asDWORD u32;
         asQWORD u64;
-        float   flt;
-        double  dbl;
-        void*   obj;
+        float flt;
+        double dbl;
+        void* obj;
     } value{};
 
     asIDBValue() = default;
@@ -228,8 +220,7 @@ public:
         return typeId != 0;
     }
 
-    template <typename T>
-    T* GetPointer(bool as_reference = false) const
+    template <typename T> T* GetPointer(bool as_reference = false) const
     {
         if (typeId == 0)
             return nullptr;
@@ -258,14 +249,14 @@ public:
 // helper class to deal with foreach iteration.
 class asIDBObjectIteratorHelper
 {
-public:
-    asITypeInfo*                    type;
-    void*                           obj;
-    asIScriptFunction *             opForBegin, *opForEnd, *opForNext;
+  public:
+    asITypeInfo* type;
+    void* obj;
+    asIScriptFunction *opForBegin, *opForEnd, *opForNext;
     std::vector<asIScriptFunction*> opForValues;
 
-    asITypeInfo* iteratorType   = nullptr;
-    int          iteratorTypeId = 0;
+    asITypeInfo* iteratorType = nullptr;
+    int iteratorTypeId = 0;
 
     std::string_view error;
 
@@ -282,14 +273,14 @@ public:
 
     // individual access
     asIDBValue Begin(asIScriptContext* ctx) const;
-    void       Value(asIScriptContext* ctx, const asIDBValue& val, size_t index) const;
+    void Value(asIScriptContext* ctx, const asIDBValue& val, size_t index) const;
     asIDBValue Next(asIScriptContext* ctx, const asIDBValue& val) const;
-    bool       End(asIScriptContext* ctx, const asIDBValue& val) const;
+    bool End(asIScriptContext* ctx, const asIDBValue& val) const;
 
     // O(n) helper for length
     size_t CalculateLength(asIScriptContext* ctx) const;
 
-private:
+  private:
     bool Validate();
 };
 
@@ -314,8 +305,7 @@ private:
      misrepresented as being the original software.
   3. This notice may not be removed or altered from any source distribution.
 */
-template <bool case_sensitive = true>
-struct asIDBNatCmp
+template <bool case_sensitive = true> struct asIDBNatCmp
 {
     static constexpr bool nat_isdigit(char a)
     {
@@ -390,9 +380,9 @@ struct asIDBNatCmp
 
     constexpr inline int operator()(const char* a, const char* b) const
     {
-        int  ai, bi;
+        int ai, bi;
         char ca, cb;
-        int  fractional, result;
+        int fractional, result;
 
         ai = bi = 0;
         while (1)
@@ -460,8 +450,7 @@ struct asIDBNatCmp
 
 using asIDBNatICmp = asIDBNatCmp<false>;
 
-template <bool case_sensitive = true>
-struct asIDBNatLess
+template <bool case_sensitive = true> struct asIDBNatLess
 {
     constexpr inline bool operator()(const char* a, const char* b) const
     {
@@ -507,7 +496,6 @@ SOFTWARE.
 https://github.com/tobiaslocker/base64
 */
 
-
 namespace base64
 {
 
@@ -517,75 +505,55 @@ namespace detail
 inline constexpr char padding_char{'='};
 
 #if !defined(__LITTLE_ENDIAN__) && !defined(__BIG_ENDIAN__)
-#    if (defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__) ||  \
-        (defined(__BYTE_ORDER) && __BYTE_ORDER == __BIG_ENDIAN) ||              \
-        (defined(_BYTE_ORDER) && _BYTE_ORDER == _BIG_ENDIAN) ||                 \
-        (defined(BYTE_ORDER) && BYTE_ORDER == BIG_ENDIAN) ||                    \
-        (defined(__sun) && defined(__SVR4) && defined(_BIG_ENDIAN)) ||          \
-        defined(__ARMEB__) || defined(__THUMBEB__) || defined(__AARCH64EB__) || \
-        defined(_MIBSEB) || defined(__MIBSEB) || defined(__MIBSEB__) ||         \
-        defined(_M_PPC)
-#        define __BIG_ENDIAN__
-#    elif (defined(__BYTE_ORDER__) &&                                              \
-           __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__) || /* gcc */                 \
-        (defined(__BYTE_ORDER) &&                                                  \
-         __BYTE_ORDER == __LITTLE_ENDIAN) /* linux header */                       \
-        || (defined(_BYTE_ORDER) && _BYTE_ORDER == _LITTLE_ENDIAN) ||              \
-        (defined(BYTE_ORDER) && BYTE_ORDER == LITTLE_ENDIAN) /* mingw header */ || \
-        (defined(__sun) && defined(__SVR4) &&                                      \
-         defined(_LITTLE_ENDIAN)) || /* solaris */                                 \
-        defined(__ARMEL__) ||                                                      \
-        defined(__THUMBEL__) || defined(__AARCH64EL__) || defined(_MIPSEL) ||      \
-        defined(__MIPSEL) || defined(__MIPSEL__) || defined(_M_IX86) ||            \
-        defined(_M_X64) || defined(_M_IA64) || /* msvc for intel processors */     \
-        defined(_M_ARM)                        /* msvc code on arm executes in little endian mode */
-#        define __LITTLE_ENDIAN__
-#    endif
+#if (defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__) ||                                             \
+    (defined(__BYTE_ORDER) && __BYTE_ORDER == __BIG_ENDIAN) || (defined(_BYTE_ORDER) && _BYTE_ORDER == _BIG_ENDIAN) || \
+    (defined(BYTE_ORDER) && BYTE_ORDER == BIG_ENDIAN) ||                                                               \
+    (defined(__sun) && defined(__SVR4) && defined(_BIG_ENDIAN)) || defined(__ARMEB__) || defined(__THUMBEB__) ||       \
+    defined(__AARCH64EB__) || defined(_MIBSEB) || defined(__MIBSEB) || defined(__MIBSEB__) || defined(_M_PPC)
+#define __BIG_ENDIAN__
+#elif (defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__) || /* gcc */                              \
+    (defined(__BYTE_ORDER) && __BYTE_ORDER == __LITTLE_ENDIAN)                  /* linux header */                     \
+    || (defined(_BYTE_ORDER) && _BYTE_ORDER == _LITTLE_ENDIAN) ||                                                      \
+    (defined(BYTE_ORDER) && BYTE_ORDER == LITTLE_ENDIAN) /* mingw header */ ||                                         \
+    (defined(__sun) && defined(__SVR4) && defined(_LITTLE_ENDIAN)) || /* solaris */                                    \
+    defined(__ARMEL__) || defined(__THUMBEL__) || defined(__AARCH64EL__) || defined(_MIPSEL) || defined(__MIPSEL) ||   \
+    defined(__MIPSEL__) || defined(_M_IX86) || defined(_M_X64) || defined(_M_IA64) || /* msvc for intel processors */  \
+    defined(_M_ARM) /* msvc code on arm executes in little endian mode */
+#define __LITTLE_ENDIAN__
+#endif
 #endif
 
 #if !defined(__LITTLE_ENDIAN__) & !defined(__BIG_ENDIAN__)
-#    error "UNKNOWN Platform / endianness. Configure endianness explicitly."
+#error "UNKNOWN Platform / endianness. Configure endianness explicitly."
 #endif
 
 std::array<char, 256> constexpr encode_table_0 = {
-    'A', 'A', 'A', 'A', 'B', 'B', 'B', 'B', 'C', 'C', 'C', 'C', 'D', 'D', 'D',
-    'D', 'E', 'E', 'E', 'E', 'F', 'F', 'F', 'F', 'G', 'G', 'G', 'G', 'H', 'H',
-    'H', 'H', 'I', 'I', 'I', 'I', 'J', 'J', 'J', 'J', 'K', 'K', 'K', 'K', 'L',
-    'L', 'L', 'L', 'M', 'M', 'M', 'M', 'N', 'N', 'N', 'N', 'O', 'O', 'O', 'O',
-    'P', 'P', 'P', 'P', 'Q', 'Q', 'Q', 'Q', 'R', 'R', 'R', 'R', 'S', 'S', 'S',
-    'S', 'T', 'T', 'T', 'T', 'U', 'U', 'U', 'U', 'V', 'V', 'V', 'V', 'W', 'W',
-    'W', 'W', 'X', 'X', 'X', 'X', 'Y', 'Y', 'Y', 'Y', 'Z', 'Z', 'Z', 'Z', 'a',
-    'a', 'a', 'a', 'b', 'b', 'b', 'b', 'c', 'c', 'c', 'c', 'd', 'd', 'd', 'd',
-    'e', 'e', 'e', 'e', 'f', 'f', 'f', 'f', 'g', 'g', 'g', 'g', 'h', 'h', 'h',
-    'h', 'i', 'i', 'i', 'i', 'j', 'j', 'j', 'j', 'k', 'k', 'k', 'k', 'l', 'l',
-    'l', 'l', 'm', 'm', 'm', 'm', 'n', 'n', 'n', 'n', 'o', 'o', 'o', 'o', 'p',
-    'p', 'p', 'p', 'q', 'q', 'q', 'q', 'r', 'r', 'r', 'r', 's', 's', 's', 's',
-    't', 't', 't', 't', 'u', 'u', 'u', 'u', 'v', 'v', 'v', 'v', 'w', 'w', 'w',
-    'w', 'x', 'x', 'x', 'x', 'y', 'y', 'y', 'y', 'z', 'z', 'z', 'z', '0', '0',
-    '0', '0', '1', '1', '1', '1', '2', '2', '2', '2', '3', '3', '3', '3', '4',
-    '4', '4', '4', '5', '5', '5', '5', '6', '6', '6', '6', '7', '7', '7', '7',
-    '8', '8', '8', '8', '9', '9', '9', '9', '+', '+', '+', '+', '/', '/', '/',
-    '/'};
+    'A', 'A', 'A', 'A', 'B', 'B', 'B', 'B', 'C', 'C', 'C', 'C', 'D', 'D', 'D', 'D', 'E', 'E', 'E', 'E', 'F', 'F',
+    'F', 'F', 'G', 'G', 'G', 'G', 'H', 'H', 'H', 'H', 'I', 'I', 'I', 'I', 'J', 'J', 'J', 'J', 'K', 'K', 'K', 'K',
+    'L', 'L', 'L', 'L', 'M', 'M', 'M', 'M', 'N', 'N', 'N', 'N', 'O', 'O', 'O', 'O', 'P', 'P', 'P', 'P', 'Q', 'Q',
+    'Q', 'Q', 'R', 'R', 'R', 'R', 'S', 'S', 'S', 'S', 'T', 'T', 'T', 'T', 'U', 'U', 'U', 'U', 'V', 'V', 'V', 'V',
+    'W', 'W', 'W', 'W', 'X', 'X', 'X', 'X', 'Y', 'Y', 'Y', 'Y', 'Z', 'Z', 'Z', 'Z', 'a', 'a', 'a', 'a', 'b', 'b',
+    'b', 'b', 'c', 'c', 'c', 'c', 'd', 'd', 'd', 'd', 'e', 'e', 'e', 'e', 'f', 'f', 'f', 'f', 'g', 'g', 'g', 'g',
+    'h', 'h', 'h', 'h', 'i', 'i', 'i', 'i', 'j', 'j', 'j', 'j', 'k', 'k', 'k', 'k', 'l', 'l', 'l', 'l', 'm', 'm',
+    'm', 'm', 'n', 'n', 'n', 'n', 'o', 'o', 'o', 'o', 'p', 'p', 'p', 'p', 'q', 'q', 'q', 'q', 'r', 'r', 'r', 'r',
+    's', 's', 's', 's', 't', 't', 't', 't', 'u', 'u', 'u', 'u', 'v', 'v', 'v', 'v', 'w', 'w', 'w', 'w', 'x', 'x',
+    'x', 'x', 'y', 'y', 'y', 'y', 'z', 'z', 'z', 'z', '0', '0', '0', '0', '1', '1', '1', '1', '2', '2', '2', '2',
+    '3', '3', '3', '3', '4', '4', '4', '4', '5', '5', '5', '5', '6', '6', '6', '6', '7', '7', '7', '7', '8', '8',
+    '8', '8', '9', '9', '9', '9', '+', '+', '+', '+', '/', '/', '/', '/'};
 
 std::array<char, 256> constexpr encode_table_1 = {
-    'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O',
-    'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z', 'a', 'b', 'c', 'd',
-    'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p', 'q', 'r', 's',
-    't', 'u', 'v', 'w', 'x', 'y', 'z', '0', '1', '2', '3', '4', '5', '6', '7',
-    '8', '9', '+', '/', 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K',
-    'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z',
-    'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o',
-    'p', 'q', 'r', 's', 't', 'u', 'v', 'w', 'x', 'y', 'z', '0', '1', '2', '3',
-    '4', '5', '6', '7', '8', '9', '+', '/', 'A', 'B', 'C', 'D', 'E', 'F', 'G',
-    'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V',
-    'W', 'X', 'Y', 'Z', 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k',
-    'l', 'm', 'n', 'o', 'p', 'q', 'r', 's', 't', 'u', 'v', 'w', 'x', 'y', 'z',
-    '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '+', '/', 'A', 'B', 'C',
-    'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R',
-    'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z', 'a', 'b', 'c', 'd', 'e', 'f', 'g',
-    'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p', 'q', 'r', 's', 't', 'u', 'v',
-    'w', 'x', 'y', 'z', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '+',
-    '/'};
+    'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V',
+    'W', 'X', 'Y', 'Z', 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p', 'q', 'r',
+    's', 't', 'u', 'v', 'w', 'x', 'y', 'z', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '+', '/', 'A', 'B',
+    'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X',
+    'Y', 'Z', 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p', 'q', 'r', 's', 't',
+    'u', 'v', 'w', 'x', 'y', 'z', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '+', '/', 'A', 'B', 'C', 'D',
+    'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z',
+    'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p', 'q', 'r', 's', 't', 'u', 'v',
+    'w', 'x', 'y', 'z', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '+', '/', 'A', 'B', 'C', 'D', 'E', 'F',
+    'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z', 'a', 'b',
+    'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p', 'q', 'r', 's', 't', 'u', 'v', 'w', 'x',
+    'y', 'z', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '+', '/'};
 
 } // namespace detail
 
@@ -593,77 +561,68 @@ template <class OutputBuffer, class InputIterator>
 inline OutputBuffer encode_into(InputIterator begin, InputIterator end)
 {
     typedef std::decay_t<decltype(*begin)> input_value_type;
-    static_assert(std::is_same_v<input_value_type, char> ||
-                  std::is_same_v<input_value_type, signed char> ||
-                  std::is_same_v<input_value_type, unsigned char> ||
-                  std::is_same_v<input_value_type, std::byte>);
+    static_assert(std::is_same_v<input_value_type, char> || std::is_same_v<input_value_type, signed char> ||
+                  std::is_same_v<input_value_type, unsigned char> || std::is_same_v<input_value_type, std::byte>);
     typedef typename OutputBuffer::value_type output_value_type;
-    static_assert(std::is_same_v<output_value_type, char> ||
-                  std::is_same_v<output_value_type, signed char> ||
-                  std::is_same_v<output_value_type, unsigned char> ||
-                  std::is_same_v<output_value_type, std::byte>);
+    static_assert(std::is_same_v<output_value_type, char> || std::is_same_v<output_value_type, signed char> ||
+                  std::is_same_v<output_value_type, unsigned char> || std::is_same_v<output_value_type, std::byte>);
     const size_t binarytextsize = end - begin;
-    const size_t encodedsize    = (binarytextsize / 3 + (binarytextsize % 3 > 0))
-        << 2;
+    const size_t encodedsize = (binarytextsize / 3 + (binarytextsize % 3 > 0)) << 2;
     OutputBuffer encoded(encodedsize, detail::padding_char);
 
-    const uint8_t* bytes        = reinterpret_cast<const uint8_t*>(&*begin);
-    char*          currEncoding = reinterpret_cast<char*>(&encoded[0]);
+    const uint8_t* bytes = reinterpret_cast<const uint8_t*>(&*begin);
+    char* currEncoding = reinterpret_cast<char*>(&encoded[0]);
 
     for (size_t i = binarytextsize / 3; i; --i)
     {
         const uint8_t t1 = *bytes++;
         const uint8_t t2 = *bytes++;
         const uint8_t t3 = *bytes++;
-        *currEncoding++  = detail::encode_table_0[t1];
-        *currEncoding++ =
-            detail::encode_table_1[((t1 & 0x03) << 4) | ((t2 >> 4) & 0x0F)];
-        *currEncoding++ =
-            detail::encode_table_1[((t2 & 0x0F) << 2) | ((t3 >> 6) & 0x03)];
+        *currEncoding++ = detail::encode_table_0[t1];
+        *currEncoding++ = detail::encode_table_1[((t1 & 0x03) << 4) | ((t2 >> 4) & 0x0F)];
+        *currEncoding++ = detail::encode_table_1[((t2 & 0x0F) << 2) | ((t3 >> 6) & 0x03)];
         *currEncoding++ = detail::encode_table_1[t3];
     }
 
     switch (binarytextsize % 3)
     {
-        case 0:
-        {
-            break;
-        }
-        case 1:
-        {
-            const uint8_t t1 = bytes[0];
-            *currEncoding++  = detail::encode_table_0[t1];
-            *currEncoding++  = detail::encode_table_1[(t1 & 0x03) << 4];
-            // *currEncoding++ = detail::padding_char;
-            // *currEncoding++ = detail::padding_char;
-            break;
-        }
-        case 2:
-        {
-            const uint8_t t1 = bytes[0];
-            const uint8_t t2 = bytes[1];
-            *currEncoding++  = detail::encode_table_0[t1];
-            *currEncoding++ =
-                detail::encode_table_1[((t1 & 0x03) << 4) | ((t2 >> 4) & 0x0F)];
-            *currEncoding++ = detail::encode_table_1[(t2 & 0x0F) << 2];
-            // *currEncoding++ = detail::padding_char;
-            break;
-        }
-        default:
-        {
+    case 0:
+    {
+        break;
+    }
+    case 1:
+    {
+        const uint8_t t1 = bytes[0];
+        *currEncoding++ = detail::encode_table_0[t1];
+        *currEncoding++ = detail::encode_table_1[(t1 & 0x03) << 4];
+        // *currEncoding++ = detail::padding_char;
+        // *currEncoding++ = detail::padding_char;
+        break;
+    }
+    case 2:
+    {
+        const uint8_t t1 = bytes[0];
+        const uint8_t t2 = bytes[1];
+        *currEncoding++ = detail::encode_table_0[t1];
+        *currEncoding++ = detail::encode_table_1[((t1 & 0x03) << 4) | ((t2 >> 4) & 0x0F)];
+        *currEncoding++ = detail::encode_table_1[(t2 & 0x0F) << 2];
+        // *currEncoding++ = detail::padding_char;
+        break;
+    }
+    default:
+    {
 #if __cpp_exceptions
-            throw std::runtime_error{"Invalid base64 encoded data"};
+        throw std::runtime_error{"Invalid base64 encoded data"};
 #else
-            break;
+        break;
 #endif
-        }
+    }
     }
 
     return encoded;
 }
 
-template <class OutputBuffer>
-inline OutputBuffer encode_into(std::string_view data)
+template <class OutputBuffer> inline OutputBuffer encode_into(std::string_view data)
 {
     return encode_into<OutputBuffer>(std::begin(data), std::end(data));
 }

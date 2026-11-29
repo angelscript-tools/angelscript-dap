@@ -1,24 +1,24 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 
-#include <cstdint>
 #include <cstddef>
+#include <cstdint>
 #include <cstring>
 #include <string>
 #include <string_view>
 #include <vector>
 
 #if defined(_WIN32)
-#    ifndef WIN32_LEAN_AND_MEAN
-#        define WIN32_LEAN_AND_MEAN
-#    endif
-#    ifndef NOMINMAX
-#        define NOMINMAX
-#    endif
-#    include <windows.h>
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
 #else
-#    include <sys/mman.h>
-#    include <unistd.h>
+#include <sys/mman.h>
+#include <unistd.h>
 #endif
 
 inline bool SafeProbeMemoryReadable(const void* ptr, size_t size)
@@ -27,12 +27,12 @@ inline bool SafeProbeMemoryReadable(const void* ptr, size_t size)
         return false;
 #if defined(_WIN32)
     uintptr_t start = reinterpret_cast<uintptr_t>(ptr);
-    uintptr_t end   = start + size;
+    uintptr_t end = start + size;
     if (end < start)
         return false;
 
     MEMORY_BASIC_INFORMATION mbi;
-    uintptr_t                 current = start;
+    uintptr_t current = start;
     while (current < end)
     {
         if (VirtualQuery(reinterpret_cast<const void*>(current), &mbi, sizeof(mbi)) == 0)
@@ -44,8 +44,8 @@ inline bool SafeProbeMemoryReadable(const void* ptr, size_t size)
         if (mbi.Protect & (PAGE_GUARD | PAGE_NOACCESS))
             return false;
 
-        constexpr DWORD readableFlags = PAGE_READONLY | PAGE_READWRITE | PAGE_WRITECOPY |
-            PAGE_EXECUTE_READ | PAGE_EXECUTE_READWRITE | PAGE_EXECUTE_WRITECOPY;
+        constexpr DWORD readableFlags = PAGE_READONLY | PAGE_READWRITE | PAGE_WRITECOPY | PAGE_EXECUTE_READ |
+                                        PAGE_EXECUTE_READWRITE | PAGE_EXECUTE_WRITECOPY;
         if (!(mbi.Protect & readableFlags))
             return false;
 
@@ -56,9 +56,9 @@ inline bool SafeProbeMemoryReadable(const void* ptr, size_t size)
     }
     return true;
 #else
-    uintptr_t start    = reinterpret_cast<uintptr_t>(ptr);
-    uintptr_t end      = start + size;
-    long      pageSize = sysconf(_SC_PAGESIZE);
+    uintptr_t start = reinterpret_cast<uintptr_t>(ptr);
+    uintptr_t end = start + size;
+    long pageSize = sysconf(_SC_PAGESIZE);
     if (pageSize <= 0)
         pageSize = 4096;
     uintptr_t page = start & ~(pageSize - 1);
@@ -84,12 +84,12 @@ inline bool SafeProbeMemoryWritable(void* ptr, size_t size)
         return false;
 #if defined(_WIN32)
     uintptr_t start = reinterpret_cast<uintptr_t>(ptr);
-    uintptr_t end   = start + size;
+    uintptr_t end = start + size;
     if (end < start)
         return false;
 
     MEMORY_BASIC_INFORMATION mbi;
-    uintptr_t                 current = start;
+    uintptr_t current = start;
     while (current < end)
     {
         if (VirtualQuery(reinterpret_cast<const void*>(current), &mbi, sizeof(mbi)) == 0)
@@ -101,8 +101,8 @@ inline bool SafeProbeMemoryWritable(void* ptr, size_t size)
         if (mbi.Protect & (PAGE_GUARD | PAGE_NOACCESS))
             return false;
 
-        constexpr DWORD writableFlags = PAGE_READWRITE | PAGE_WRITECOPY |
-            PAGE_EXECUTE_READWRITE | PAGE_EXECUTE_WRITECOPY;
+        constexpr DWORD writableFlags =
+            PAGE_READWRITE | PAGE_WRITECOPY | PAGE_EXECUTE_READWRITE | PAGE_EXECUTE_WRITECOPY;
         if (!(mbi.Protect & writableFlags))
             return false;
 
@@ -140,23 +140,16 @@ inline void* SafeReadPointer(const void* ptr)
 inline std::vector<uint8_t> SafeFromBase64(std::string_view input)
 {
     static const int T[256] = {
-        -1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,
-        -1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,
-        -1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,62,-1,-1,-1,63,
-        52,53,54,55,56,57,58,59,60,61,-1,-1,-1, 0,-1,-1,
-        -1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9,10,11,12,13,14,
-        15,16,17,18,19,20,21,22,23,24,25,-1,-1,-1,-1,-1,
-        -1,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,
-        41,42,43,44,45,46,47,48,49,50,51,-1,-1,-1,-1,-1,
-        -1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,
-        -1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,
-        -1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,
-        -1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,
-        -1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,
-        -1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,
-        -1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,
-        -1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1
-    };
+        -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+        -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 62, -1, -1, -1, 63, 52, 53, 54, 55,
+        56, 57, 58, 59, 60, 61, -1, -1, -1, 0,  -1, -1, -1, 0,  1,  2,  3,  4,  5,  6,  7,  8,  9,  10, 11, 12,
+        13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, -1, -1, -1, -1, -1, -1, 26, 27, 28, 29, 30, 31, 32,
+        33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, -1, -1, -1, -1, -1, -1, -1,
+        -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+        -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+        -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+        -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+        -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
     std::vector<uint8_t> out;
     out.reserve(input.size() * 3 / 4);
     int val = 0, valb = -8;

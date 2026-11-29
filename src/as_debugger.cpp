@@ -2,6 +2,7 @@
 // see https://github.com/Paril/angelscript-debugger
 
 #include "as_debugger.h"
+
 #include <array>
 #include <bitset>
 #include <charconv>
@@ -40,7 +41,7 @@ void asIDBVariable::SetRefId()
     auto& refs = dbg.cache->variable_refs;
 
     int64_t next_id = refs.size() + 1;
-    expandRefId     = next_id;
+    expandRefId = next_id;
     refs.emplace(next_id, ptr);
 }
 
@@ -79,21 +80,21 @@ void asIDBVariable::Expand()
 
     if (ctx->GetState() != asEXECUTION_FINISHED)
     {
-        var->get_evaluated            = var->CreateChildVariable(var->identifier, {}, "");
-        var->get_evaluated->value     = fmt::format("Exception thrown ({})", ctx->GetExceptionString());
+        var->get_evaluated = var->CreateChildVariable(var->identifier, {}, "");
+        var->get_evaluated->value = fmt::format("Exception thrown ({})", ctx->GetExceptionString());
         var->get_evaluated->evaluated = true;
     }
     else
     {
-        asDWORD    returnFlags;
-        int        typeId = getter->GetReturnTypeId(&returnFlags);
+        asDWORD returnFlags;
+        int typeId = getter->GetReturnTypeId(&returnFlags);
         asIDBValue returnValue(ctx->GetEngine(), ctx->GetAddressOfReturnValue(), typeId,
                                (returnFlags & asTM_INOUTREF) != 0);
 
         asIDBVariable::Ptr child =
             var->CreateChildVariable(var->identifier, {typeId, (returnFlags & asTM_CONST) != 0, nullptr},
                                      dbg.cache->GetTypeNameFromType({typeId, (asETypeModifiers)returnFlags}));
-        child->stackValue      = std::move(returnValue);
+        child->stackValue = std::move(returnValue);
         child->address.address = child->stackValue.GetPointer<void>(true);
     }
 
@@ -101,13 +102,14 @@ void asIDBVariable::Expand()
     dbg.internal_execution = false;
 }
 
-asIDBVariable::Ptr asIDBVariable::CreateChildVariable(asIDBVarName identifier, asIDBVarAddr address, std::string_view typeName)
+asIDBVariable::Ptr asIDBVariable::CreateChildVariable(asIDBVarName identifier, asIDBVarAddr address,
+                                                      std::string_view typeName)
 {
     asIDBVariable::Ptr child = dbg.cache->CreateVariable();
-    child->owner             = ptr;
-    child->identifier        = identifier;
-    child->address           = address;
-    child->typeName          = typeName;
+    child->owner = ptr;
+    child->identifier = identifier;
+    child->address = address;
+    child->typeName = typeName;
     if (identifier.name[0] == '[')
         indexedProps.push_back(child);
     else
@@ -115,11 +117,9 @@ asIDBVariable::Ptr asIDBVariable::CreateChildVariable(asIDBVarName identifier, a
     return child;
 }
 
-asIDBScope::asIDBScope(asUINT offset, asIDBDebugger& dbg, asIScriptFunction* function) :
-    offset(offset),
-    parameters(dbg.cache->CreateVariable()),
-    locals(dbg.cache->CreateVariable()),
-    registers(dbg.cache->CreateVariable())
+asIDBScope::asIDBScope(asUINT offset, asIDBDebugger& dbg, asIScriptFunction* function)
+    : offset(offset), parameters(dbg.cache->CreateVariable()), locals(dbg.cache->CreateVariable()),
+      registers(dbg.cache->CreateVariable())
 {
     CalcLocals(dbg, function, parameters);
     CalcLocals(dbg, function, locals);
@@ -131,8 +131,8 @@ void asIDBScope::CalcLocals(asIDBDebugger& dbg, asIScriptFunction* function, asI
     if (!function || offset == SCOPE_SYSTEM)
         return;
 
-    auto&  cache     = *dbg.cache.get();
-    auto   ctx       = cache.ctx;
+    auto& cache = *dbg.cache.get();
+    auto ctx = cache.ctx;
     asUINT numParams = function->GetParamCount();
     asUINT numLocals = ctx->GetVarCount(offset);
 
@@ -143,7 +143,7 @@ void asIDBScope::CalcLocals(asIDBDebugger& dbg, asIScriptFunction* function, asI
     else
     {
         start = numParams;
-        end   = numLocals;
+        end = numLocals;
     }
 
     if (container == locals)
@@ -166,10 +166,10 @@ void asIDBScope::CalcLocals(asIDBDebugger& dbg, asIScriptFunction* function, asI
 
     for (asUINT n = start; n < end; n++)
     {
-        const char*      name;
-        int              typeId;
+        const char* name;
+        int typeId;
         asETypeModifiers modifiers;
-        int              stackOffset;
+        int stackOffset;
         ctx->GetVar(n, offset, &name, &typeId, &modifiers, 0, &stackOffset);
 
         bool isTemporary = (container != parameters) && (!name || !*name || *name == '{' || *name == '}');
@@ -200,8 +200,7 @@ void asIDBScope::CalcLocals(asIDBDebugger& dbg, asIScriptFunction* function, asI
 
     container->evaluated = container->expanded = true;
 
-    if (!container->namedProps.empty() ||
-        !container->indexedProps.empty())
+    if (!container->namedProps.empty() || !container->indexedProps.empty())
         container->SetRefId();
 }
 
@@ -214,7 +213,7 @@ void asIDBScope::CalcLocals(asIDBDebugger& dbg, asIScriptFunction* function, asI
     if (auto f = type_names.find(id); f != type_names.end())
         return f->second.c_str();
 
-    auto        type    = ctx->GetEngine()->GetTypeInfoById(id.typeId);
+    auto type = ctx->GetEngine()->GetTypeInfoById(id.typeId);
     const char* rawName = "???";
 
     if (!type)
@@ -222,18 +221,42 @@ void asIDBScope::CalcLocals(asIDBDebugger& dbg, asIScriptFunction* function, asI
         // a primitive
         switch (id.typeId & asTYPEID_MASK_SEQNBR)
         {
-            case asTYPEID_BOOL: rawName = "bool"; break;
-            case asTYPEID_INT8: rawName = "int8"; break;
-            case asTYPEID_INT16: rawName = "int16"; break;
-            case asTYPEID_INT32: rawName = "int32"; break;
-            case asTYPEID_INT64: rawName = "int64"; break;
-            case asTYPEID_UINT8: rawName = "uint8"; break;
-            case asTYPEID_UINT16: rawName = "uint16"; break;
-            case asTYPEID_UINT32: rawName = "uint32"; break;
-            case asTYPEID_UINT64: rawName = "uint64"; break;
-            case asTYPEID_FLOAT: rawName = "float"; break;
-            case asTYPEID_DOUBLE: rawName = "double"; break;
-            default: rawName = "???"; break;
+        case asTYPEID_BOOL:
+            rawName = "bool";
+            break;
+        case asTYPEID_INT8:
+            rawName = "int8";
+            break;
+        case asTYPEID_INT16:
+            rawName = "int16";
+            break;
+        case asTYPEID_INT32:
+            rawName = "int32";
+            break;
+        case asTYPEID_INT64:
+            rawName = "int64";
+            break;
+        case asTYPEID_UINT8:
+            rawName = "uint8";
+            break;
+        case asTYPEID_UINT16:
+            rawName = "uint16";
+            break;
+        case asTYPEID_UINT32:
+            rawName = "uint32";
+            break;
+        case asTYPEID_UINT64:
+            rawName = "uint64";
+            break;
+        case asTYPEID_FLOAT:
+            rawName = "float";
+            break;
+        case asTYPEID_DOUBLE:
+            rawName = "double";
+            break;
+        default:
+            rawName = "???";
+            break;
         }
     }
     else
@@ -243,14 +266,16 @@ void asIDBScope::CalcLocals(asIDBDebugger& dbg, asIScriptFunction* function, asI
 
     std::string name = fmt::format("{}{}{}{}", (id.modifiers & asTM_CONST) ? "const " : "", rawName,
                                    (id.typeId & (asTYPEID_HANDLETOCONST | asTYPEID_OBJHANDLE)) ? "@" : "",
-                                   ((id.modifiers & asTM_INOUTREF) == asTM_INOUTREF) ? "&" : ((id.modifiers & asTM_INOUTREF) == asTM_INREF) ? "&in" :
-                                       ((id.modifiers & asTM_INOUTREF) == asTM_OUTREF)                                                      ? "&out" :
-                                                                                                                                              "");
+                                   ((id.modifiers & asTM_INOUTREF) == asTM_INOUTREF) ? "&"
+                                   : ((id.modifiers & asTM_INOUTREF) == asTM_INREF)  ? "&in"
+                                   : ((id.modifiers & asTM_INOUTREF) == asTM_OUTREF) ? "&out"
+                                                                                     : "");
 
     return type_names.emplace(id, std::move(name)).first->second;
 }
 
-void* asIDBCache::ResolvePropertyAddress(const asIDBVarAddr& id, int propertyIndex, int offset, int compositeOffset, bool isCompositeIndirect)
+void* asIDBCache::ResolvePropertyAddress(const asIDBVarAddr& id, int propertyIndex, int offset, int compositeOffset,
+                                         bool isCompositeIndirect)
 {
     uint8_t* base = id.ResolveAs<uint8_t>();
     if (!base)
@@ -295,7 +320,7 @@ void* asIDBCache::ResolvePropertyAddress(const asIDBVarAddr& id, int propertyInd
     return base + offset + compositeOffset;
 }
 
-/*virtual*/ asIDBExpected<asIDBVariable::WeakPtr> asIDBCache::ResolveExpression(std::string_view   expr,
+/*virtual*/ asIDBExpected<asIDBVariable::WeakPtr> asIDBCache::ResolveExpression(std::string_view expr,
                                                                                 std::optional<int> stack_index)
 {
     // just in case your IDE sends `@ent` or `&ent` for a hover
@@ -308,14 +333,14 @@ void* asIDBCache::ResolvePropertyAddress(const asIDBVarAddr& id, int propertyInd
     CacheCallstack();
 
     // isolate the variable name first
-    size_t           variable_end  = expr.find_first_of(".[", 0);
+    size_t variable_end = expr.find_first_of(".[", 0);
     std::string_view variable_name = expr.substr(0, variable_end);
 
     if (variable_name.empty())
         return asIDBExpected("bad expression");
 
     asIDBExpected<asIDBVariable::WeakPtr> variable;
-    asIDBCallStackEntry*                  stack = nullptr;
+    asIDBCallStackEntry* stack = nullptr;
 
     if (stack_index.has_value())
         stack = &call_stack[stack_index.value()];
@@ -324,7 +349,7 @@ void* asIDBCache::ResolvePropertyAddress(const asIDBVarAddr& id, int propertyInd
     if (stack && variable_name[0] == '&')
     {
         uint32_t offset;
-        auto     result = std::from_chars(&variable_name.front(), &variable_name.front() + variable_name.size(), offset);
+        auto result = std::from_chars(&variable_name.front(), &variable_name.front() + variable_name.size(), offset);
 
         if (result.ec != std::errc())
             return asIDBExpected("invalid numerical offset");
@@ -359,16 +384,16 @@ void* asIDBCache::ResolvePropertyAddress(const asIDBVarAddr& id, int propertyInd
         struct asIDBNamespacedVar
         {
             asIDBVariable::WeakPtr var;
-            std::string_view       name;
-            std::string_view       ns;
+            std::string_view name;
+            std::string_view ns;
         };
 
         std::vector<asIDBNamespacedVar> matches;
-        std::string_view                variable_ns;
+        std::string_view variable_ns;
 
         if (auto ns_end = variable_name.find_last_of(':'); ns_end != std::string_view::npos)
         {
-            variable_ns   = variable_name.substr(0, ns_end - 1);
+            variable_ns = variable_name.substr(0, ns_end - 1);
             variable_name = variable_name.substr(ns_end + 1);
         }
 
@@ -384,8 +409,8 @@ void* asIDBCache::ResolvePropertyAddress(const asIDBVarAddr& id, int propertyInd
                 if (!ctx->IsVarInScope(i, stack_index.value()))
                     continue;
 
-                const char*      name;
-                int              typeId;
+                const char* name;
+                int typeId;
                 asETypeModifiers modifiers;
                 ctx->GetVar(i, stack_index.value(), &name, &typeId, &modifiers);
 
@@ -447,7 +472,8 @@ void* asIDBCache::ResolvePropertyAddress(const asIDBVarAddr& id, int propertyInd
 
     // variable_key should be non-null and with
     // a valid type ID here.
-    return ResolveSubExpression(variable.value(), variable_end == std::string_view::npos ? std::string_view{} : expr.substr(variable_end));
+    return ResolveSubExpression(variable.value(), variable_end == std::string_view::npos ? std::string_view{}
+                                                                                         : expr.substr(variable_end));
 }
 
 /*virtual*/ asIDBExpected<asIDBVariable::WeakPtr> asIDBCache::ResolveSubExpression(asIDBVariable::WeakPtr var,
@@ -471,8 +497,8 @@ void* asIDBCache::ResolvePropertyAddress(const asIDBVarAddr& id, int propertyInd
         return asIDBExpected("no members");
 
     // check what kind of sub-evaluator to use
-    size_t           eval_start = rest.find_first_of(".[", 1);
-    std::string_view eval_name  = rest.substr(0, eval_start);
+    size_t eval_start = rest.find_first_of(".[", 1);
+    std::string_view eval_name = rest.substr(0, eval_start);
 
     if (eval_name[0] == '.')
         eval_name.remove_prefix(1);
@@ -480,13 +506,15 @@ void* asIDBCache::ResolvePropertyAddress(const asIDBVarAddr& id, int propertyInd
     for (auto& child : varp->namedProps)
     {
         if (child->identifier.name == eval_name)
-            return ResolveSubExpression(child, eval_start == std::string_view::npos ? std::string_view{} : rest.substr(eval_start));
+            return ResolveSubExpression(child, eval_start == std::string_view::npos ? std::string_view{}
+                                                                                    : rest.substr(eval_start));
     }
 
     for (auto& child : varp->indexedProps)
     {
         if (child->identifier.name == eval_name)
-            return ResolveSubExpression(child, eval_start == std::string_view::npos ? std::string_view{} : rest.substr(eval_start));
+            return ResolveSubExpression(child, eval_start == std::string_view::npos ? std::string_view{}
+                                                                                    : rest.substr(eval_start));
     }
 
     return asIDBExpected("can't resolve sub-expression");
@@ -498,16 +526,15 @@ void* asIDBCache::ResolvePropertyAddress(const asIDBVarAddr& id, int propertyInd
         return;
 
     if (auto sysfunc = ctx->GetSystemFunction())
-        call_stack.emplace_back(asIDBCallStackEntry{dbg.frame_offset++, sysfunc->GetDeclaration(true, false, true),
-                                                    "", 0, 0, sysfunc,
-                                                    asIDBScope(SCOPE_SYSTEM, dbg, sysfunc)});
+        call_stack.emplace_back(asIDBCallStackEntry{dbg.frame_offset++, sysfunc->GetDeclaration(true, false, true), "",
+                                                    0, 0, sysfunc, asIDBScope(SCOPE_SYSTEM, dbg, sysfunc)});
 
     for (asUINT n = 0; n < ctx->GetCallstackSize(); n++)
     {
-        asIScriptFunction* func    = nullptr;
-        int                column  = 0;
-        const char*        section = "";
-        int                row     = 0;
+        asIScriptFunction* func = nullptr;
+        int column = 0;
+        const char* section = "";
+        int row = 0;
 
         // FIXME: check this, because this will skip GetFunction(n).
         // I think this is correct though...?
@@ -531,9 +558,9 @@ void* asIDBCache::ResolvePropertyAddress(const asIDBVarAddr& id, int propertyInd
         else
             decl = "???"; // FIXME: why does this happen?
 
-        call_stack.push_back(
-            asIDBCallStackEntry{dbg.frame_offset++, std::move(decl), section, row, column, func,
-                                asIDBScope(func && func->GetFuncType() == asFUNC_SYSTEM ? SCOPE_SYSTEM : n, dbg, func)});
+        call_stack.push_back(asIDBCallStackEntry{
+            dbg.frame_offset++, std::move(decl), section, row, column, func,
+            asIDBScope(func && func->GetFuncType() == asFUNC_SYSTEM ? SCOPE_SYSTEM : n, dbg, func)});
     }
 }
 
@@ -555,20 +582,21 @@ void* asIDBCache::ResolvePropertyAddress(const asIDBVarAddr& id, int propertyInd
     asIDBVariable::Ptr modVar = CreateVariable();
     for (asUINT n = 0; n < module->GetGlobalVarCount(); n++)
     {
-        const char* name      = nullptr;
+        const char* name = nullptr;
         const char* nameSpace = nullptr;
-        int         typeId    = 0;
-        bool        isConst   = false;
+        int typeId = 0;
+        bool isConst = false;
 
         module->GetGlobalVar(n, &name, &nameSpace, &typeId, &isConst);
         void* ptr = module->GetAddressOfGlobalVar(n);
 
-        asIDBTypeId            typeKey{typeId, isConst ? asTM_CONST : asTM_NONE};
+        asIDBTypeId typeKey{typeId, isConst ? asTM_CONST : asTM_NONE};
         const std::string_view viewType = GetTypeNameFromType(typeKey);
 
         asIDBVarAddr idKey{typeId, isConst, ptr};
 
-        modVar->CreateChildVariable(asIDBVarName((nameSpace && nameSpace[0]) ? nameSpace : "", name ? name : ""), idKey, viewType);
+        modVar->CreateChildVariable(asIDBVarName((nameSpace && nameSpace[0]) ? nameSpace : "", name ? name : ""), idKey,
+                                    viewType);
     }
     modVar->evaluated = modVar->expanded = true;
     if (!modVar->namedProps.empty() || !modVar->indexedProps.empty())
@@ -582,26 +610,27 @@ void* asIDBCache::ResolvePropertyAddress(const asIDBVarAddr& id, int propertyInd
     if (!ctx || (engine_globals && engine_globals->expanded))
         return;
 
-    engine_globals          = CreateVariable();
+    engine_globals = CreateVariable();
     asIScriptEngine* engine = ctx->GetEngine();
     if (engine)
     {
         for (asUINT n = 0; n < engine->GetGlobalPropertyCount(); n++)
         {
-            const char* name      = nullptr;
+            const char* name = nullptr;
             const char* nameSpace = nullptr;
-            int         typeId    = 0;
-            void*       ptr       = nullptr;
-            bool        isConst   = false;
+            int typeId = 0;
+            void* ptr = nullptr;
+            bool isConst = false;
 
             engine->GetGlobalPropertyByIndex(n, &name, &nameSpace, &typeId, &isConst, nullptr, &ptr);
 
-            asIDBTypeId            typeKey{typeId, isConst ? asTM_CONST : asTM_NONE};
+            asIDBTypeId typeKey{typeId, isConst ? asTM_CONST : asTM_NONE};
             const std::string_view viewType = GetTypeNameFromType(typeKey);
 
             asIDBVarAddr idKey{typeId, isConst, ptr};
 
-            std::string localName = (nameSpace && nameSpace[0]) ? fmt::format("{}::{}", nameSpace, name ? name : "") : (name ? name : "");
+            std::string localName =
+                (nameSpace && nameSpace[0]) ? fmt::format("{}::{}", nameSpace, name ? name : "") : (name ? name : "");
 
             engine_globals->CreateChildVariable(std::move(localName), idKey, viewType);
         }
@@ -650,12 +679,12 @@ void* asIDBCache::ResolvePropertyAddress(const asIDBVarAddr& id, int propertyInd
         auto modVars = module_globals[mod];
         if (modVars && (!modVars->namedProps.empty() || !modVars->indexedProps.empty()))
         {
-            const char* modName     = mod->GetName();
+            const char* modName = mod->GetName();
             std::string displayName = (modName && *modName) ? modName : fmt::format("Module_{}", m);
-            auto        child       = others->CreateChildVariable(displayName, {}, "module");
-            child->expandRefId      = modVars->expandRefId;
-            child->namedProps       = modVars->namedProps;
-            child->indexedProps     = modVars->indexedProps;
+            auto child = others->CreateChildVariable(displayName, {}, "module");
+            child->expandRefId = modVars->expandRefId;
+            child->namedProps = modVars->namedProps;
+            child->indexedProps = modVars->indexedProps;
             child->evaluated = child->expanded = true;
         }
     }
@@ -687,19 +716,20 @@ void* asIDBCache::ResolvePropertyAddress(const asIDBVarAddr& id, int propertyInd
         {
             const char* name;
             const char* nameSpace;
-            int         typeId;
-            void*       ptr;
-            bool        isConst;
+            int typeId;
+            void* ptr;
+            bool isConst;
 
             main->GetGlobalVar(n, &name, &nameSpace, &typeId, &isConst);
             ptr = main->GetAddressOfGlobalVar(n);
 
-            asIDBTypeId            typeKey{typeId, isConst ? asTM_CONST : asTM_NONE};
+            asIDBTypeId typeKey{typeId, isConst ? asTM_CONST : asTM_NONE};
             const std::string_view viewType = GetTypeNameFromType(typeKey);
 
             asIDBVarAddr idKey{typeId, isConst, ptr};
 
-            globals->CreateChildVariable(asIDBVarName((nameSpace && nameSpace[0]) ? nameSpace : "", name), idKey, viewType);
+            globals->CreateChildVariable(asIDBVarName((nameSpace && nameSpace[0]) ? nameSpace : "", name), idKey,
+                                         viewType);
         }
     }
 
@@ -710,13 +740,13 @@ void* asIDBCache::ResolvePropertyAddress(const asIDBVarAddr& id, int propertyInd
         {
             const char* name;
             const char* nameSpace;
-            int         typeId;
-            void*       ptr;
-            bool        isConst;
+            int typeId;
+            void* ptr;
+            bool isConst;
 
             engine->GetGlobalPropertyByIndex(n, &name, &nameSpace, &typeId, &isConst, nullptr, &ptr);
 
-            asIDBTypeId            typeKey{typeId, isConst ? asTM_CONST : asTM_NONE};
+            asIDBTypeId typeKey{typeId, isConst ? asTM_CONST : asTM_NONE};
             const std::string_view viewType = GetTypeNameFromType(typeKey);
 
             asIDBVarAddr idKey{typeId, isConst, ptr};
@@ -729,14 +759,13 @@ void* asIDBCache::ResolvePropertyAddress(const asIDBVarAddr& id, int propertyInd
 
     globals->evaluated = globals->expanded = true;
 
-    if (!globals->namedProps.empty() ||
-        !globals->indexedProps.empty())
+    if (!globals->namedProps.empty() || !globals->indexedProps.empty())
         globals->SetRefId();
 }
 
 class asIDBStringTypeEvaluator : public asIDBTypeEvaluator
 {
-public:
+  public:
     virtual void Evaluate(asIDBVariable::Ptr var) const override
     {
         if (!var || !var->address.address)
@@ -752,10 +781,10 @@ public:
             return;
         }
 
-        auto   ctx      = var->dbg.cache ? var->dbg.cache->ctx : nullptr;
-        auto   engine   = ctx ? ctx->GetEngine() : nullptr;
-        auto   type     = engine ? engine->GetTypeInfoById(var->address.typeId) : nullptr;
-        char   buf[257];
+        auto ctx = var->dbg.cache ? var->dbg.cache->ctx : nullptr;
+        auto engine = ctx ? ctx->GetEngine() : nullptr;
+        auto type = engine ? engine->GetTypeInfoById(var->address.typeId) : nullptr;
+        char buf[257];
         size_t len = 0;
 
         if (!var->dbg.hostAdapter.ReadString(type, rawPtr, buf, sizeof(buf), len, asIDBInspection::Variables))
@@ -766,7 +795,8 @@ public:
 
         if (len > 256)
         {
-            var->value = fmt::format("\"{}...\" (len={})", std::string_view(buf, std::min<size_t>(len, sizeof(buf) - 1)), len);
+            var->value =
+                fmt::format("\"{}...\" (len={})", std::string_view(buf, std::min<size_t>(len, sizeof(buf) - 1)), len);
         }
         else
         {
@@ -777,7 +807,7 @@ public:
 
 class asIDBNullTypeEvaluator : public asIDBTypeEvaluator
 {
-public:
+  public:
     virtual void Evaluate(asIDBVariable::Ptr var) const override
     {
         var->value = "(null)";
@@ -786,7 +816,7 @@ public:
 
 class asIDBUninitTypeEvaluator : public asIDBTypeEvaluator
 {
-public:
+  public:
     virtual void Evaluate(asIDBVariable::Ptr var) const override
     {
         var->value = "(uninit)";
@@ -795,7 +825,7 @@ public:
 
 class asIDBEnumTypeEvaluator : public asIDBTypeEvaluator
 {
-public:
+  public:
     virtual void Evaluate(asIDBVariable::Ptr var) const override
     {
         if (!var || !var->address.address)
@@ -804,9 +834,9 @@ public:
             return;
         }
 
-        auto& dbg  = var->dbg;
-        auto  ctx  = dbg.cache ? dbg.cache->ctx : nullptr;
-        auto  type = ctx ? ctx->GetEngine()->GetTypeInfoById(var->address.typeId) : nullptr;
+        auto& dbg = var->dbg;
+        auto ctx = dbg.cache ? dbg.cache->ctx : nullptr;
+        auto type = ctx ? ctx->GetEngine()->GetTypeInfoById(var->address.typeId) : nullptr;
         if (!type)
         {
             var->value = "(uninit)";
@@ -820,8 +850,8 @@ public:
             return;
         }
 
-        asINT64 v  = 0;
-        size_t  sz = type->GetSize();
+        asINT64 v = 0;
+        size_t sz = type->GetSize();
         if (sz == 1)
             v = *reinterpret_cast<const int8_t*>(rawPtr);
         else if (sz == 2)
@@ -834,7 +864,7 @@ public:
         for (asUINT e = 0; e < type->GetEnumValueCount(); e++)
         {
             asIDBEnumValue enumValue = 0;
-            const char*    name      = type->GetEnumValueByIndex(e, &enumValue);
+            const char* name = type->GetEnumValueByIndex(e, &enumValue);
 
             if (enumValue == v)
             {
@@ -851,7 +881,7 @@ public:
             return;
         }
 
-        var->value      = fmt::format("{} bits ({})", bits.count(), v);
+        var->value = fmt::format("{} bits ({})", bits.count(), v);
         var->expandable = true;
     }
 
@@ -860,10 +890,10 @@ public:
         if (!var || !var->address.address)
             return;
 
-        auto& dbg   = var->dbg;
+        auto& dbg = var->dbg;
         auto& cache = *dbg.cache;
-        auto  ctx   = cache.ctx;
-        auto  type  = ctx ? ctx->GetEngine()->GetTypeInfoById(var->address.typeId) : nullptr;
+        auto ctx = cache.ctx;
+        auto type = ctx ? ctx->GetEngine()->GetTypeInfoById(var->address.typeId) : nullptr;
         if (!type)
             return;
 
@@ -871,8 +901,8 @@ public:
         if (!rawPtr)
             return;
 
-        asINT64 v  = 0;
-        size_t  sz = type->GetSize();
+        asINT64 v = 0;
+        size_t sz = type->GetSize();
         if (sz == 1)
             v = *reinterpret_cast<const int8_t*>(rawPtr);
         else if (sz == 2)
@@ -883,20 +913,20 @@ public:
             v = *reinterpret_cast<const int32_t*>(rawPtr);
 
         {
-            auto child       = var->CreateChildVariable("value", {}, "");
-            child->value     = fmt::format("{}", v);
+            auto child = var->CreateChildVariable("value", {}, "");
+            child->value = fmt::format("{}", v);
             child->evaluated = true;
         }
 
         // find bit names
-        asINT64                                 ov = 0;
+        asINT64 ov = 0;
         std::array<const char*, sizeof(ov) * 8> bit_names{};
 
         for (asUINT e = 0; e < type->GetEnumValueCount(); e++)
         {
             asIDBEnumValue enumValue = 0;
-            const char*    name      = type->GetEnumValueByIndex(e, &enumValue);
-            ov                       = enumValue;
+            const char* name = type->GetEnumValueByIndex(e, &enumValue);
+            ov = enumValue;
             std::bitset<sizeof(ov) * 8> obits(ov);
 
             // skip masks
@@ -932,8 +962,8 @@ public:
                 else
                     bitEntry = fmt::format("{}", 1 << e);
 
-                auto child       = var->CreateChildVariable(fmt::format("[{:{}}]", e, type->GetSize() == 1 ? 1 : 2), {}, "");
-                child->value     = std::move(bitEntry);
+                auto child = var->CreateChildVariable(fmt::format("[{:{}}]", e, type->GetSize() == 1 ? 1 : 2), {}, "");
+                child->value = std::move(bitEntry);
                 child->evaluated = true;
             }
         }
@@ -942,21 +972,21 @@ public:
 
 class asIDBFuncDefTypeEvaluator : public asIDBTypeEvaluator
 {
-public:
+  public:
     virtual void Evaluate(asIDBVariable::Ptr var) const override
     {
         asIScriptFunction* ptr = var->address.ResolveAs<asIScriptFunction>();
-        auto&              dbg = var->dbg;
-        var->value             = ptr->GetName();
+        auto& dbg = var->dbg;
+        var->value = ptr->GetName();
     }
 };
 
 /*virtual*/ void asIDBObjectTypeEvaluator::Evaluate(asIDBVariable::Ptr var) const /*override*/
 {
-    auto& dbg   = var->dbg;
+    auto& dbg = var->dbg;
     auto& cache = *dbg.cache;
-    auto  ctx   = cache.ctx;
-    auto  type  = ctx->GetEngine()->GetTypeInfoById(var->address.typeId);
+    auto ctx = cache.ctx;
+    auto type = ctx->GetEngine()->GetTypeInfoById(var->address.typeId);
 
     if (!type)
     {
@@ -978,7 +1008,7 @@ public:
             if (it)
             {
                 size_t length = it.CalculateLength(ctx);
-                var->value    = fmt::format("{} elements ({})", length, var->typeName);
+                var->value = fmt::format("{} elements ({})", length, var->typeName);
             }
             dbg.internal_execution = false;
         }
@@ -1001,9 +1031,9 @@ public:
 // address (and object, if set) of the given type.
 void asIDBObjectTypeEvaluator::QueryVariableProperties(asIDBVariable::Ptr var) const
 {
-    auto& dbg   = var->dbg;
+    auto& dbg = var->dbg;
     auto& cache = *dbg.cache;
-    auto  type  = cache.ctx->GetEngine()->GetTypeInfoById(var->address.typeId);
+    auto type = cache.ctx->GetEngine()->GetTypeInfoById(var->address.typeId);
 
     if (!type || var->address.ResolveAs<void>() == nullptr)
         return;
@@ -1011,12 +1041,12 @@ void asIDBObjectTypeEvaluator::QueryVariableProperties(asIDBVariable::Ptr var) c
     for (asUINT n = 0; n < type->GetPropertyCount(); n++)
     {
         const char* name;
-        int         propTypeId;
-        void*       propAddr = nullptr;
-        int         offset;
-        int         compositeOffset;
-        bool        isCompositeIndirect;
-        bool        isReadOnly;
+        int propTypeId;
+        void* propAddr = nullptr;
+        int offset;
+        int compositeOffset;
+        bool isCompositeIndirect;
+        bool isReadOnly;
 
 #if ANGELSCRIPT_VERSION >= 23800
         type->GetProperty(n, &name, &propTypeId, 0, 0, &offset, 0, 0, &compositeOffset, &isCompositeIndirect,
@@ -1050,9 +1080,9 @@ void asIDBObjectTypeEvaluator::QueryVariableProperties(asIDBVariable::Ptr var) c
 // convenience function that queries for getter property functions.
 void asIDBObjectTypeEvaluator::QueryVariableGetters(asIDBVariable::Ptr var) const
 {
-    auto& dbg   = var->dbg;
+    auto& dbg = var->dbg;
     auto& cache = *dbg.cache;
-    auto  type  = cache.ctx->GetEngine()->GetTypeInfoById(var->address.typeId);
+    auto type = cache.ctx->GetEngine()->GetTypeInfoById(var->address.typeId);
 
     if (!type || var->address.ResolveAs<void>() == nullptr)
         return;
@@ -1064,8 +1094,8 @@ void asIDBObjectTypeEvaluator::QueryVariableGetters(asIDBVariable::Ptr var) cons
         if (!IsCompatibleGetter(function))
             continue;
 
-        auto child    = var->CreateChildVariable(std::string(std::string_view(function->GetName()).substr(4)), {},
-                                                 cache.GetTypeNameFromType({function->GetReturnTypeId(), asTM_NONE}));
+        auto child = var->CreateChildVariable(std::string(std::string_view(function->GetName()).substr(4)), {},
+                                              cache.GetTypeNameFromType({function->GetReturnTypeId(), asTM_NONE}));
         child->getter = function;
         child->Evaluate();
     }
@@ -1073,9 +1103,9 @@ void asIDBObjectTypeEvaluator::QueryVariableGetters(asIDBVariable::Ptr var) cons
 
 bool asIDBObjectTypeEvaluator::CanExpand(asIDBVariable::Ptr var) const
 {
-    auto& dbg   = var->dbg;
+    auto& dbg = var->dbg;
     auto& cache = *dbg.cache;
-    auto  type  = cache.ctx->GetEngine()->GetTypeInfoById(var->address.typeId);
+    auto type = cache.ctx->GetEngine()->GetTypeInfoById(var->address.typeId);
 
     if (!type || var->address.ResolveAs<void>() == nullptr)
         return false;
@@ -1107,15 +1137,15 @@ bool asIDBObjectTypeEvaluator::IsCompatibleGetter(asIScriptFunction* function) c
 // a specific index will be used.
 void asIDBObjectTypeEvaluator::QueryVariableForEach(asIDBVariable::Ptr var, int index) const
 {
-    auto& dbg   = var->dbg;
+    auto& dbg = var->dbg;
     auto& cache = *dbg.cache;
-    auto  ctx   = cache.ctx;
+    auto ctx = cache.ctx;
 
     // Never invoke script execution if context is currently in exception state
     if (!ctx || ctx->GetState() == asEXECUTION_EXCEPTION)
         return;
 
-    auto  type   = ctx->GetEngine()->GetTypeInfoById(var->address.typeId);
+    auto type = ctx->GetEngine()->GetTypeInfoById(var->address.typeId);
     void* objPtr = var->address.ResolveAs<void>();
 
     if (!type || !objPtr)
@@ -1132,8 +1162,8 @@ void asIDBObjectTypeEvaluator::QueryVariableForEach(asIDBVariable::Ptr var, int 
 
     ctx->PushState();
 
-    auto itValue      = it.Begin(ctx);
-    int  elementId    = 0;
+    auto itValue = it.Begin(ctx);
+    int elementId = 0;
     bool multiElement = index == -1 && it.opForValues.size() > 1;
 
     size_t iterCount = 0;
@@ -1149,8 +1179,8 @@ void asIDBObjectTypeEvaluator::QueryVariableForEach(asIDBVariable::Ptr var, int 
         // and just exists to store the element id.
         if (multiElement)
         {
-            indexVar           = var->CreateChildVariable(fmt::format("[{}]", elementId), {},
-                                                          "" // FIXME: could show types as tuple?
+            indexVar = var->CreateChildVariable(fmt::format("[{}]", elementId), {},
+                                                "" // FIXME: could show types as tuple?
             );
             indexVar->expanded = indexVar->evaluated = true;
         }
@@ -1160,8 +1190,8 @@ void asIDBObjectTypeEvaluator::QueryVariableForEach(asIDBVariable::Ptr var, int 
         {
             it.Value(ctx, itValue, offset);
 
-            asDWORD    returnFlags;
-            int        typeId = it.opForValues[offset]->GetReturnTypeId(&returnFlags);
+            asDWORD returnFlags;
+            int typeId = it.opForValues[offset]->GetReturnTypeId(&returnFlags);
             asIDBValue returnValue(ctx->GetEngine(), ctx->GetAddressOfReturnValue(), typeId,
                                    (returnFlags & asTM_INOUTREF) != 0);
 
@@ -1170,7 +1200,7 @@ void asIDBObjectTypeEvaluator::QueryVariableForEach(asIDBVariable::Ptr var, int 
                     ->CreateChildVariable(fmt::format("[{}]", multiElement ? visibleOffset : elementId),
                                           {typeId, (returnFlags & asTM_CONST) != 0, nullptr},
                                           dbg.cache->GetTypeNameFromType({typeId, (asETypeModifiers)returnFlags}));
-            child->stackValue      = std::move(returnValue);
+            child->stackValue = std::move(returnValue);
             child->address.address = child->stackValue.GetPointer<void>(true);
         }
 
@@ -1187,7 +1217,7 @@ void asIDBArrayTypeEvaluator::Evaluate(asIDBVariable::Ptr var) const
 {
     if (!var || !var->address.address)
     {
-        var->value      = "(null)";
+        var->value = "(null)";
         var->expandable = false;
         return;
     }
@@ -1195,22 +1225,22 @@ void asIDBArrayTypeEvaluator::Evaluate(asIDBVariable::Ptr var) const
     void* objPtr = var->address.ResolveAs<void>();
     if (!objPtr)
     {
-        var->value      = "(null)";
+        var->value = "(null)";
         var->expandable = false;
         return;
     }
 
-    auto           ctx  = var->dbg.cache ? var->dbg.cache->ctx : nullptr;
-    auto           type = ctx ? ctx->GetEngine()->GetTypeInfoById(var->address.typeId) : nullptr;
+    auto ctx = var->dbg.cache ? var->dbg.cache->ctx : nullptr;
+    auto type = ctx ? ctx->GetEngine()->GetTypeInfoById(var->address.typeId) : nullptr;
     asIDBArrayView array;
     if (!var->dbg.hostAdapter.InspectArray(type, objPtr, array, asIDBInspection::Variables))
     {
-        var->value      = "\"(invalid array)\"";
+        var->value = "\"(invalid array)\"";
         var->expandable = false;
         return;
     }
 
-    var->value      = fmt::format("{} elements", array.count);
+    var->value = fmt::format("{} elements", array.count);
     var->expandable = (array.count > 0);
 }
 
@@ -1223,34 +1253,34 @@ void asIDBArrayTypeEvaluator::Expand(asIDBVariable::Ptr var) const
     if (!objPtr)
         return;
 
-    auto           ctx  = var->dbg.cache ? var->dbg.cache->ctx : nullptr;
-    auto           type = ctx ? ctx->GetEngine()->GetTypeInfoById(var->address.typeId) : nullptr;
+    auto ctx = var->dbg.cache ? var->dbg.cache->ctx : nullptr;
+    auto type = ctx ? ctx->GetEngine()->GetTypeInfoById(var->address.typeId) : nullptr;
     asIDBArrayView array;
     if (!var->dbg.hostAdapter.InspectArray(type, objPtr, array, asIDBInspection::Variables))
         return;
 
-    const size_t     count = array.count;
+    const size_t count = array.count;
     std::string_view elemTypeName;
     if (var->dbg.cache)
         elemTypeName = var->dbg.cache->GetTypeNameFromType({array.elementTypeId, asTM_NONE});
 
     constexpr size_t MAX_EXPAND_ELEMENTS = 256;
-    const size_t     limit               = std::min(count, MAX_EXPAND_ELEMENTS);
+    const size_t limit = std::min(count, MAX_EXPAND_ELEMENTS);
     for (size_t i = 0; i < limit; i++)
     {
         void* address = nullptr;
         if (var->dbg.hostAdapter.ReadArrayElement(array, i, address))
-            var->CreateChildVariable(fmt::format("[{}]", i), asIDBVarAddr{array.elementTypeId, false, address}, elemTypeName);
+            var->CreateChildVariable(fmt::format("[{}]", i), asIDBVarAddr{array.elementTypeId, false, address},
+                                     elemTypeName);
     }
 
     if (count > MAX_EXPAND_ELEMENTS)
     {
         auto notice = var->CreateChildVariable(
             fmt::format("[... {} elements omitted to prevent engine freeze ...]", count - MAX_EXPAND_ELEMENTS),
-            asIDBVarAddr{0, false, nullptr},
-            "notice");
-        notice->value      = fmt::format("{} more elements", count - MAX_EXPAND_ELEMENTS);
-        notice->evaluated  = true;
+            asIDBVarAddr{0, false, nullptr}, "notice");
+        notice->value = fmt::format("{} more elements", count - MAX_EXPAND_ELEMENTS);
+        notice->evaluated = true;
         notice->expandable = false;
     }
 }
@@ -1259,7 +1289,7 @@ void asIDBDictionaryTypeEvaluator::Evaluate(asIDBVariable::Ptr var) const
 {
     if (!var || !var->address.address)
     {
-        var->value      = "(null)";
+        var->value = "(null)";
         var->expandable = false;
         return;
     }
@@ -1267,7 +1297,7 @@ void asIDBDictionaryTypeEvaluator::Evaluate(asIDBVariable::Ptr var) const
     void* objPtr = var->address.ResolveAs<void>();
     if (!objPtr)
     {
-        var->value      = "(null)";
+        var->value = "(null)";
         var->expandable = false;
         return;
     }
@@ -1275,12 +1305,12 @@ void asIDBDictionaryTypeEvaluator::Evaluate(asIDBVariable::Ptr var) const
     size_t count = 0;
     if (!var->dbg.hostAdapter.GetDictionarySize(objPtr, count))
     {
-        var->value      = "\"(invalid dictionary)\"";
+        var->value = "\"(invalid dictionary)\"";
         var->expandable = false;
         return;
     }
 
-    var->value      = fmt::format("{} entries", count);
+    var->value = fmt::format("{} entries", count);
     var->expandable = (count > 0);
 }
 
@@ -1294,10 +1324,10 @@ void asIDBDictionaryTypeEvaluator::Expand(asIDBVariable::Ptr var) const
         return;
 
     std::vector<asIDBDictionaryEntry> entries(1000);
-    const size_t                      count = var->dbg.hostAdapter.ReadDictionary(objPtr, entries.data(), entries.size());
+    const size_t count = var->dbg.hostAdapter.ReadDictionary(objPtr, entries.data(), entries.size());
     for (size_t i = 0; i < count; i++)
     {
-        const auto&      entry = entries[i];
+        const auto& entry = entries[i];
         std::string_view typeName;
         if (var->dbg.cache)
             typeName = var->dbg.cache->GetTypeNameFromType({entry.typeId, asTM_NONE});
@@ -1311,7 +1341,7 @@ const asIDBTypeEvaluator& asIDBCache::GetEvaluator(const asIDBVarAddr& id) const
     // the only way the base address is null is if
     // it's uninitialized.
     static constexpr const asIDBUninitTypeEvaluator uninitType;
-    static constexpr const asIDBNullTypeEvaluator   nullType;
+    static constexpr const asIDBNullTypeEvaluator nullType;
 
     if (id.address == nullptr)
         return uninitType;
@@ -1357,67 +1387,66 @@ const asIDBTypeEvaluator& asIDBCache::GetEvaluator(const asIDBVarAddr& id) const
     // If no type info exists, check primitive types.
     switch (id.typeId & asTYPEID_MASK_SEQNBR)
     {
-        case asTYPEID_BOOL:
-        {
-            static constexpr const asIDBPrimitiveTypeEvaluator<bool> boolType;
-            return boolType;
-        }
-        case asTYPEID_INT8:
-        {
-            static constexpr const asIDBPrimitiveTypeEvaluator<int8_t> int8Type;
-            return int8Type;
-        }
-        case asTYPEID_INT16:
-        {
-            static constexpr const asIDBPrimitiveTypeEvaluator<int16_t> int16Type;
-            return int16Type;
-        }
-        case asTYPEID_INT32:
-        {
-            static constexpr const asIDBPrimitiveTypeEvaluator<int32_t> int32Type;
-            return int32Type;
-        }
-        case asTYPEID_INT64:
-        {
-            static constexpr const asIDBPrimitiveTypeEvaluator<int64_t> int64Type;
-            return int64Type;
-        }
-        case asTYPEID_UINT8:
-        {
-            static constexpr const asIDBPrimitiveTypeEvaluator<uint8_t> uint8Type;
-            return uint8Type;
-        }
-        case asTYPEID_UINT16:
-        {
-            static constexpr const asIDBPrimitiveTypeEvaluator<uint16_t> uint16Type;
-            return uint16Type;
-        }
-        case asTYPEID_UINT32:
-        {
-            static constexpr const asIDBPrimitiveTypeEvaluator<uint32_t> uint32Type;
-            return uint32Type;
-        }
-        case asTYPEID_UINT64:
-        {
-            static constexpr const asIDBPrimitiveTypeEvaluator<uint64_t> uint64Type;
-            return uint64Type;
-        }
-        case asTYPEID_FLOAT:
-        {
-            static constexpr const asIDBPrimitiveTypeEvaluator<float> floatType;
-            return floatType;
-        }
-        case asTYPEID_DOUBLE:
-        {
-            static constexpr const asIDBPrimitiveTypeEvaluator<double> doubleType;
-            return doubleType;
-        }
-        case asTYPEID_VOID:
-        default:
-            return uninitType;
+    case asTYPEID_BOOL:
+    {
+        static constexpr const asIDBPrimitiveTypeEvaluator<bool> boolType;
+        return boolType;
+    }
+    case asTYPEID_INT8:
+    {
+        static constexpr const asIDBPrimitiveTypeEvaluator<int8_t> int8Type;
+        return int8Type;
+    }
+    case asTYPEID_INT16:
+    {
+        static constexpr const asIDBPrimitiveTypeEvaluator<int16_t> int16Type;
+        return int16Type;
+    }
+    case asTYPEID_INT32:
+    {
+        static constexpr const asIDBPrimitiveTypeEvaluator<int32_t> int32Type;
+        return int32Type;
+    }
+    case asTYPEID_INT64:
+    {
+        static constexpr const asIDBPrimitiveTypeEvaluator<int64_t> int64Type;
+        return int64Type;
+    }
+    case asTYPEID_UINT8:
+    {
+        static constexpr const asIDBPrimitiveTypeEvaluator<uint8_t> uint8Type;
+        return uint8Type;
+    }
+    case asTYPEID_UINT16:
+    {
+        static constexpr const asIDBPrimitiveTypeEvaluator<uint16_t> uint16Type;
+        return uint16Type;
+    }
+    case asTYPEID_UINT32:
+    {
+        static constexpr const asIDBPrimitiveTypeEvaluator<uint32_t> uint32Type;
+        return uint32Type;
+    }
+    case asTYPEID_UINT64:
+    {
+        static constexpr const asIDBPrimitiveTypeEvaluator<uint64_t> uint64Type;
+        return uint64Type;
+    }
+    case asTYPEID_FLOAT:
+    {
+        static constexpr const asIDBPrimitiveTypeEvaluator<float> floatType;
+        return floatType;
+    }
+    case asTYPEID_DOUBLE:
+    {
+        static constexpr const asIDBPrimitiveTypeEvaluator<double> doubleType;
+        return doubleType;
+    }
+    case asTYPEID_VOID:
+    default:
+        return uninitType;
     }
 }
-
 
 std::string asIDBFileWorkspace::PathToSection(const std::string_view v) const
 {
@@ -1426,15 +1455,15 @@ std::string asIDBFileWorkspace::PathToSection(const std::string_view v) const
         return std::string(v);
 
     std::error_code ec;
-    auto            relative = std::filesystem::relative(path, base_path, ec);
+    auto relative = std::filesystem::relative(path, base_path, ec);
     return ec || relative.empty() ? path.generic_string() : relative.generic_string();
 }
 
 std::string asIDBFileWorkspace::SectionToPath(const std::string_view v) const
 {
-    auto            path = std::filesystem::path(base_path) / v;
+    auto path = std::filesystem::path(base_path) / v;
     std::error_code ec;
-    auto            absolute = std::filesystem::absolute(path, ec);
+    auto absolute = std::filesystem::absolute(path, ec);
     return (ec ? path : absolute).lexically_normal().generic_string();
 }
 
@@ -1460,7 +1489,8 @@ void asIDBFileWorkspace::CompileScriptSources()
 #else
                 const char* section = module->GetFunctionByIndex(f)->GetScriptSectionName();
 #endif
-                if (section) AddSection(section);
+                if (section)
+                    AddSection(section);
             }
         }
     }
@@ -1470,14 +1500,15 @@ void asIDBFileWorkspace::CompileBreakpointPositions()
 {
     potential_breakpoints.clear();
 
-    auto addFunctionBreakpointLocations = [&](asIScriptFunction* func) {
+    auto addFunctionBreakpointLocations = [&](asIScriptFunction* func)
+    {
         if (!func)
             return;
 #if ANGELSCRIPT_VERSION >= 23900
         for (int i = 0; i < func->GetLineEntryCount(); i++)
         {
             const char* section = nullptr;
-            int         line = 0, col = 0;
+            int line = 0, col = 0;
             if (func->GetLineEntry(i, &line, &col, &section, nullptr) >= 0 && section && *section)
             {
                 AddSection(section);
@@ -1538,8 +1569,8 @@ void asIDBFileWorkspace::CompileBreakpointPositions()
         return;
 
     const char* section = nullptr;
-    int         col;
-    int         row = ctx->GetLineNumber(0, &col, &section);
+    int col;
+    int row = ctx->GetLineNumber(0, &col, &section);
 
     // 0. Zero-stall rejection bitmap: If not stepping and no function breakpoints, check line bitmap
     if (debugger->action == asIDBAction::None && debugger->function_breakpoints.empty())
@@ -1548,7 +1579,7 @@ void asIDBFileWorkspace::CompileBreakpointPositions()
         {
             uint32_t slot = static_cast<uint32_t>(row) % 4096;
             uint32_t word = slot / 64;
-            uint64_t bit  = 1ULL << (slot % 64);
+            uint64_t bit = 1ULL << (slot % 64);
             if ((debugger->line_bitmap[word].load(std::memory_order_relaxed) & bit) == 0)
             {
                 // No breakpoint exists on this line across ANY section. Zero stalls!
@@ -1573,13 +1604,12 @@ void asIDBFileWorkspace::CompileBreakpointPositions()
         }
         else
         {
-            auto        func      = ctx->GetFunction(0);
-            const char* funcName  = func ? func->GetName() : nullptr;
-            bool        isUnnamed = funcName && std::strcmp(funcName, "_unnamed_function_") == 0;
+            auto func = ctx->GetFunction(0);
+            const char* funcName = func ? func->GetName() : nullptr;
+            bool isUnnamed = funcName && std::strcmp(funcName, "_unnamed_function_") == 0;
 
             // Step Into just breaks on whatever happens to be next (except foreign unnamed functions).
-            if (debugger->action == asIDBAction::Pause ||
-                debugger->action == asIDBAction::StepInto)
+            if (debugger->action == asIDBAction::Pause || debugger->action == asIDBAction::StepInto)
             {
                 if (!isUnnamed || debugger->stepping_function_id == (func ? func->GetId() : -1))
                 {
@@ -1647,13 +1677,14 @@ void asIDBFileWorkspace::CompileBreakpointPositions()
             if (entries == debugger->breakpoints.end() && debugger->workspace)
             {
                 std::string resolved = debugger->workspace->PathToSection(section);
-                entries              = debugger->breakpoints.find(resolved);
+                entries = debugger->breakpoints.find(resolved);
             }
             if (entries == debugger->breakpoints.end())
             {
                 for (auto it = debugger->breakpoints.begin(); it != debugger->breakpoints.end(); ++it)
                 {
-                    if (debugger->workspace ? debugger->workspace->MatchesSection(section, it->first) : PathMatchesSection(section, it->first))
+                    if (debugger->workspace ? debugger->workspace->MatchesSection(section, it->first)
+                                            : PathMatchesSection(section, it->first))
                     {
                         entries = it;
                         break;
@@ -1671,10 +1702,12 @@ void asIDBFileWorkspace::CompileBreakpointPositions()
                         if (!lines.column.has_value() || lines.column.value() <= 0 || lines.column.value() == col)
                         {
                             // Module 2 Strict Order:
-                            // 1. Evaluate condition AST (if false or error, continue immediately; rate-limit error output)
+                            // 1. Evaluate condition AST (if false or error, continue immediately; rate-limit error
+                            // output)
                             if (lines.conditionAst)
                             {
-                                as_expr::Value condVal = lines.conditionAst->Evaluate(ctx, 0, debugger->hostAdapter).DereferenceIfAddress();
+                                as_expr::Value condVal =
+                                    lines.conditionAst->Evaluate(ctx, 0, debugger->hostAdapter).DereferenceIfAddress();
                                 if (!condVal.ToBool())
                                     continue;
                             }
@@ -1683,8 +1716,9 @@ void asIDBFileWorkspace::CompileBreakpointPositions()
                                 if (!lines.warnedError)
                                 {
                                     lines.warnedError = true;
-                                    debugger->SendLogOutput(fmt::format("[Breakpoint Error] Line {}: condition parse error: {}\n",
-                                                                        lines.line, lines.conditionError));
+                                    debugger->SendLogOutput(
+                                        fmt::format("[Breakpoint Error] Line {}: condition parse error: {}\n",
+                                                    lines.line, lines.conditionError));
                                 }
                                 continue;
                             }
@@ -1703,7 +1737,8 @@ void asIDBFileWorkspace::CompileBreakpointPositions()
                                     continue;
                             }
 
-                            // 3. Evaluate logMessage / logpoint (interpolate {expr} ASTs, emit DAP output, do not pause)
+                            // 3. Evaluate logMessage / logpoint (interpolate {expr} ASTs, emit DAP output, do not
+                            // pause)
                             if (!lines.logTemplate.empty())
                             {
                                 std::string msg = lines.logTemplate.Evaluate(ctx, 0, debugger->hostAdapter);
@@ -1771,8 +1806,9 @@ void asIDBFileWorkspace::CompileBreakpointPositions()
     if (!debugger->break_on_exceptions)
         return;
 
-    debugger->last_exception_description = (ctx && ctx->GetExceptionString()) ? ctx->GetExceptionString() : "Script exception";
-    debugger->is_exception_break         = true;
+    debugger->last_exception_description =
+        (ctx && ctx->GetExceptionString()) ? ctx->GetExceptionString() : "Script exception";
+    debugger->is_exception_break = true;
     debugger->DebugBreak(ctx);
 }
 
@@ -1782,17 +1818,17 @@ void asIDBDebugger::HandleNativeBindingError(asIScriptContext* ctx, const char* 
         return;
 
     last_exception_description = msg ? msg : "Native AngelScript binding error";
-    is_exception_break         = true;
+    is_exception_break = true;
 
     std::string stackStr;
     for (asUINT i = 0; i < ctx->GetCallstackSize(); ++i)
     {
-        auto        func = ctx->GetFunction(i);
-        int         col  = 0;
-        const char* sec  = nullptr;
-        int         line = ctx->GetLineNumber(i, &col, &sec);
-        stackStr += fmt::format("  at {} ({}:{})", func ? func->GetDeclaration() : "<unknown>",
-                                sec ? sec : "<unknown>", line);
+        auto func = ctx->GetFunction(i);
+        int col = 0;
+        const char* sec = nullptr;
+        int line = ctx->GetLineNumber(i, &col, &sec);
+        stackStr +=
+            fmt::format("  at {} ({}:{})", func ? func->GetDeclaration() : "<unknown>", sec ? sec : "<unknown>", line);
         if (i + 1 < ctx->GetCallstackSize())
             stackStr += "\n";
     }
@@ -1832,8 +1868,10 @@ bool asIDBDebugger::HookContext(asIScriptContext* ctx, bool has_work)
         if (workspace && ctx->GetEngine())
             workspace->engines.insert(ctx->GetEngine());
 
-        const int lineResult      = has_work ? ctx->SetLineCallback(asFUNCTION(asIDBDebugger::LineCallback), this, asCALL_CDECL) : 0;
-        const int exceptionResult = ctx->SetExceptionCallback(asFUNCTION(asIDBDebugger::ExceptionCallback), this, asCALL_CDECL);
+        const int lineResult =
+            has_work ? ctx->SetLineCallback(asFUNCTION(asIDBDebugger::LineCallback), this, asCALL_CDECL) : 0;
+        const int exceptionResult =
+            ctx->SetExceptionCallback(asFUNCTION(asIDBDebugger::ExceptionCallback), this, asCALL_CDECL);
         return lineResult >= 0 && exceptionResult >= 0;
     }
     return false;
@@ -1847,10 +1885,10 @@ void asIDBDebugger::DebugBreak(asIScriptContext* ctx)
 
     {
         std::scoped_lock lock(mutex);
-        last_break_action                     = action;
-        action                                = asIDBAction::None;
-        stepping_context                      = nullptr;
-        stepping_function_id                  = -1;
+        last_break_action = action;
+        action = asIDBAction::None;
+        stepping_context = nullptr;
+        stepping_function_id = -1;
         std::unique_ptr<asIDBCache> new_cache = CreateCache(ctx);
 
         if (cache)
@@ -1878,7 +1916,7 @@ void asIDBDebugger::RebuildLineBitmapLocked()
             {
                 uint32_t slot = static_cast<uint32_t>(bp.line) % 4096;
                 uint32_t word = slot / 64;
-                uint64_t bit  = 1ULL << (slot % 64);
+                uint64_t bit = 1ULL << (slot % 64);
                 line_bitmap[word].fetch_or(bit, std::memory_order_relaxed);
             }
         }
@@ -1932,17 +1970,16 @@ void asIDBDebugger::SetAction(asIDBAction new_action)
         std::scoped_lock lock(mutex);
         if (new_action == asIDBAction::Continue)
         {
-            action               = asIDBAction::None;
-            stepping_context     = nullptr;
+            action = asIDBAction::None;
+            stepping_context = nullptr;
             stepping_function_id = -1;
         }
         else
         {
-            action               = new_action;
-            stepping_context     = cache ? cache->ctx : nullptr;
-            stepping_function_id = (cache && cache->ctx && cache->ctx->GetFunction(0)) ?
-                cache->ctx->GetFunction(0)->GetId() :
-                -1;
+            action = new_action;
+            stepping_context = cache ? cache->ctx : nullptr;
+            stepping_function_id =
+                (cache && cache->ctx && cache->ctx->GetFunction(0)) ? cache->ctx->GetFunction(0)->GetId() : -1;
 
             if (cache)
                 stack_size = cache->ctx->GetCallstackSize();
@@ -1956,7 +1993,7 @@ void asIDBDebugger::SetAction(asIDBAction new_action)
 bool asIDBDebugger::ToggleBreakpoint(std::string_view section, int line)
 {
     std::scoped_lock lock(mutex);
-    auto             it = breakpoints.find(section);
+    auto it = breakpoints.find(section);
 
     if (it == breakpoints.end())
         it = breakpoints.emplace(section, asIDBSectionBreakpoints{}).first;
