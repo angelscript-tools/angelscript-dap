@@ -688,13 +688,19 @@ enum class BinaryOp
     Shl,
     /** @brief Shifts the signed integer payload right by the low six bits of the right payload. */
     Shr,
-    /** @brief Adds numeric payloads or concatenates rendered operands when either is a string. */
+    /**
+     * @brief Adds fVal for Float operands and iVal for other operands.
+     * @note If either operand is a string, concatenates the rendered operands.
+     */
     Add,
-    /** @brief Subtracts the right numeric payload from the left. */
+    /** @brief Subtracts the right operand from the left, using fVal for Float operands and iVal otherwise. */
     Sub,
-    /** @brief Multiplies the numeric payloads. */
+    /** @brief Multiplies the operands, using fVal for Float operands and iVal otherwise. */
     Mul,
-    /** @brief Divides the left numeric payload by the right, with zero as the fallback for a zero divisor. */
+    /**
+     * @brief Divides the left operand by the right, returning zero for a zero divisor.
+     * @note Reads fVal for Float operands and iVal for other operands.
+     */
     Div,
     /** @brief Computes the signed integer remainder, with zero as the fallback for a zero divisor. */
     Mod
@@ -940,10 +946,12 @@ class IndexAccessNode : public Node
      * @param[in] ctx Context used for frame and engine lookups.
      * @param[in] stackLevel Zero-based AngelScript call stack level for lookups.
      * @param[in] adapter Host inspection implementation for registered types.
-     * @return A string byte as an integer, an array element or address, a numeric component, or Null if no value
-     *     was resolved. A successful array read with a null storage pointer returns an Address with that pointer.
-     * @note Address-backed string indexing uses ToString(). It can truncate to 511 bytes and falls back to the
-     *     hexadecimal address text when the adapter cannot read the string.
+     * @return A string byte as an integer, an array element or address, a numeric component, or Null if the target
+     *     has no resolved pointer or no value was read. A successful array read with a null storage pointer returns
+     *     an Address with that pointer.
+     * @note String literals have no resolved pointer and yield Null. Address-backed string indexing uses ToString().
+     *     It can truncate to 511 bytes and falls back to hexadecimal address text when the adapter cannot read it.
+     * @note The index is read from iVal after dereferencing. A UInt produced by MakeUInt has iVal set to zero.
      */
     Value Evaluate(asIScriptContext* ctx, asUINT stackLevel, const asIDBHostAdapter& adapter) const override
     {

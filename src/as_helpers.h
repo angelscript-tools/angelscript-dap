@@ -391,8 +391,10 @@ struct asIDBValue
 /**
  * @brief Discovers and executes AngelScript foreach methods on a borrowed object.
  * @warning Keep the object and engine metadata alive. Before executing iterator methods, check IsValid() and
- *     supply a context ready for nested execution. Begin, Next, End, and Value ignore the results of Prepare and
- *     Execute. Treat returned values as meaningful only after successful execution.
+ *     supply a context ready for nested execution. Begin(), Next(), End(), and Value() ignore the results of
+ *     Prepare() and Execute(). Treat returned values as meaningful only after successful execution.
+ * @warning Begin() and Next() require successful preparation and execution. If execution fails or suspends, or
+ *     preparation fails, they can access unavailable return storage before the caller can check the context state.
  */
 class asIDBObjectIteratorHelper
 {

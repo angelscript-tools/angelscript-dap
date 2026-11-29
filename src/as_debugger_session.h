@@ -33,7 +33,10 @@ class asIDBDAPDebugger : public asIDBDebugger
      *     client. During suspension, the wait loop checks for client loss only while the server pointer is set.
      */
     asIDBDAPDebugger(asIDBWorkspace* workspace, const asIDBHostAdapter& adapter, bool requireClient = false);
-    /** @brief Clears suspension and notifies the wait condition during destruction. */
+    /**
+     * @brief Clears suspension and notifies the wait condition during destruction.
+     * @pre Resume suspended execution and wait for any active Suspend() call to return before destroying the debugger.
+     */
     virtual ~asIDBDAPDebugger() override;
 
     /**

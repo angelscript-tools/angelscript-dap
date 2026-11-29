@@ -293,12 +293,12 @@ struct asIDBVariable
     }
 
     /**
-     * @brief Creates a cached child and places it in the named or indexed collection.
-     * @param[in] identifier Names beginning with '[' go into the indexed collection. All others go into the named
-     *     collection, including empty names.
+     * @brief Creates a cached child and attempts to insert it into the named or indexed collection.
+     * @param[in] identifier Names beginning with '[' are appended to the indexed collection. All others, including
+     *     empty names, use the named collection, which keeps any existing child with a comparator-equivalent name.
      * @param[in] address Value storage or an empty record for a synthetic child.
      * @param[in] typeName Borrowed display type name that must remain valid while the child uses it.
-     * @return The created child.
+     * @return The newly created child, even when named insertion keeps an equivalent child.
      * @pre The original stop and its cache are still active.
      */
     Ptr CreateChildVariable(asIDBVarName identifier, asIDBVarAddr address, std::string_view typeName);
@@ -1030,6 +1030,8 @@ using asIDBBreakpointMap = std::unordered_map<std::string_view, asIDBSectionBrea
      * @brief Records a native binding error and stops in the supplied context.
      * @param[in,out] ctx Context to inspect and suspend. A null context is ignored.
      * @param[in] msg Error text to copy, or null to use the default diagnostic.
+     * @warning Call on the execution thread without holding mutex, as required by DebugBreak().
+     * @pre Serialize workspace access as for DebugBreak().
      * @note Errors during debugger-initiated execution are ignored.
      */
     void HandleNativeBindingError(asIScriptContext* ctx, const char* msg);
