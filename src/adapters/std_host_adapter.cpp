@@ -32,7 +32,7 @@ bool StdHostAdapter::IsDictionaryType(asITypeInfo* type) const
 }
 
 bool StdHostAdapter::ReadString(asITypeInfo* type, const void* object, char* buffer, std::size_t capacity,
-                                std::size_t& length, asIDBInspection) const
+                                std::size_t& length, [[maybe_unused]] asIDBInspection usage) const
 {
     if (!object || !IsStringType(type))
         return false;
@@ -44,7 +44,8 @@ bool StdHostAdapter::ReadString(asITypeInfo* type, const void* object, char* buf
     return true;
 }
 
-bool StdHostAdapter::InspectArray(asITypeInfo* type, const void* object, asIDBArrayView& view, asIDBInspection) const
+bool StdHostAdapter::InspectArray(asITypeInfo* type, const void* object, asIDBArrayView& view,
+                                  [[maybe_unused]] asIDBInspection usage) const
 {
     if (!object || !IsArrayType(type))
         return false;

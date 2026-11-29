@@ -13,21 +13,21 @@ class FakeAdapter final : public asIDBHostAdapter
 {
   public:
     bool stringType = true;
-    bool IsStringType(asITypeInfo*) const override
+    bool IsStringType([[maybe_unused]] asITypeInfo* type) const override
     {
         return stringType;
     }
-    bool IsArrayType(asITypeInfo*) const override
+    bool IsArrayType([[maybe_unused]] asITypeInfo* type) const override
     {
         return true;
     }
-    bool IsDictionaryType(asITypeInfo*) const override
+    bool IsDictionaryType([[maybe_unused]] asITypeInfo* type) const override
     {
         return true;
     }
 
-    bool ReadString(asITypeInfo*, const void*, char* buffer, std::size_t capacity, std::size_t& length,
-                    asIDBInspection) const override
+    bool ReadString([[maybe_unused]] asITypeInfo* type, [[maybe_unused]] const void* object, char* buffer,
+                    std::size_t capacity, std::size_t& length, [[maybe_unused]] asIDBInspection usage) const override
     {
         constexpr std::string_view text = "from adapter";
         length = text.size();
@@ -36,7 +36,8 @@ class FakeAdapter final : public asIDBHostAdapter
         return true;
     }
 
-    bool InspectArray(asITypeInfo*, const void* object, asIDBArrayView& view, asIDBInspection) const override
+    bool InspectArray([[maybe_unused]] asITypeInfo* type, const void* object, asIDBArrayView& view,
+                      [[maybe_unused]] asIDBInspection usage) const override
     {
         view = {2, asTYPEID_INT32, object};
         return true;
@@ -48,13 +49,14 @@ class FakeAdapter final : public asIDBHostAdapter
         return true;
     }
 
-    bool GetDictionarySize(const void*, std::size_t& count) const override
+    bool GetDictionarySize([[maybe_unused]] const void* object, std::size_t& count) const override
     {
         count = 7;
         return true;
     }
 
-    std::size_t ReadDictionary(const void*, asIDBDictionaryEntry*, std::size_t) const override
+    std::size_t ReadDictionary([[maybe_unused]] const void* object, [[maybe_unused]] asIDBDictionaryEntry* entries,
+                               [[maybe_unused]] std::size_t capacity) const override
     {
         return 0;
     }
@@ -66,7 +68,7 @@ class TestDebugger final : public asIDBDebugger
     explicit TestDebugger(const asIDBHostAdapter& adapter) : asIDBDebugger(nullptr, adapter)
     {
     }
-    std::string FetchSource(const char*) override
+    std::string FetchSource([[maybe_unused]] const char* section) override
     {
         return {};
     }
@@ -78,7 +80,7 @@ class TestDebugger final : public asIDBDebugger
     void Resume() override
     {
     }
-    std::unique_ptr<asIDBCache> CreateCache(asIScriptContext*) override
+    std::unique_ptr<asIDBCache> CreateCache([[maybe_unused]] asIScriptContext* ctx) override
     {
         return {};
     }

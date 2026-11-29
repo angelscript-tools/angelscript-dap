@@ -31,6 +31,8 @@ ctest --test-dir build
 
 C++20 con RAII y punteros inteligentes. Sigue `.editorconfig` (4 espacios, LF). Da formato a C++ con `clang-format -i` e ignora los commits de solo formato listados en `.git-blame-ignore-revs` mediante `git config blame.ignoreRevsFile .git-blame-ignore-revs`. Da formato a Python con `ruff format`.
 
+Las declaraciones públicas llevan comentarios Doxygen en inglés.
+
 ## Licencia
 
 Al contribuir aceptas que tu trabajo se publique bajo la [licencia MIT](../LICENSE).

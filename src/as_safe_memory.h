@@ -21,6 +21,13 @@
 #include <unistd.h>
 #endif
 
+/**
+ * @brief Checks the pages of a range before attempting a read.
+ * @param[in] ptr Beginning of the range to inspect.
+ * @param[in] size Number of bytes to inspect.
+ * @return False for a null pointer, empty range, or failed page check. True means the platform check passed.
+ * @warning POSIX checks page mappings with mincore. A passed check gives no read permission or lifetime guarantee.
+ */
 inline bool SafeProbeMemoryReadable(const void* ptr, size_t size)
 {
     if (!ptr || size == 0)
@@ -78,6 +85,13 @@ inline bool SafeProbeMemoryReadable(const void* ptr, size_t size)
 #endif
 }
 
+/**
+ * @brief Checks the pages of a range before attempting a write.
+ * @param[in] ptr Beginning of the range to inspect.
+ * @param[in] size Number of bytes to inspect.
+ * @return False for a null pointer, empty range, or failed page check. True means the platform check passed.
+ * @warning POSIX checks page mappings with mincore. A passed check gives no write permission or lifetime guarantee.
+ */
 inline bool SafeProbeMemoryWritable(void* ptr, size_t size)
 {
     if (!ptr || size == 0)
@@ -117,6 +131,12 @@ inline bool SafeProbeMemoryWritable(void* ptr, size_t size)
 #endif
 }
 
+/**
+ * @brief Loads the pointer value stored at an address.
+ * @param[in] ptr Address of the pointer slot to read.
+ * @return The stored pointer, or null for a null slot address, null stored value, or a detected access failure.
+ * @warning Keep the slot live and stable. The POSIX page check provides no read permission guarantee.
+ */
 inline void* SafeReadPointer(const void* ptr)
 {
     if (!ptr)
@@ -137,6 +157,11 @@ inline void* SafeReadPointer(const void* ptr)
 #endif
 }
 
+/**
+ * @brief Decodes complete bytes from Base64 text before the first padding character.
+ * @param[in] input Encoded text. The decoder skips bytes marked invalid by its lookup table.
+ * @return Decoded bytes, or an empty vector if the input produces no complete byte.
+ */
 inline std::vector<uint8_t> SafeFromBase64(std::string_view input)
 {
     static const int T[256] = {

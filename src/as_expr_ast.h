@@ -22,33 +22,55 @@ BEGIN_AS_NAMESPACE
 namespace as_expr
 {
 
+/** @brief Selects the active representation of a debugger expression result. */
 enum class ValueKind
 {
+    /** @brief Represents a null expression result, including many failed lookups. */
     Null,
     Bool,
     Int,
     UInt,
     Float,
     String,
+    /** @brief Represents an address in the inspected script or host state. */
     Address
 };
 
+/**
+ * @brief Represents an expression result as a scalar, a string, or a typed address.
+ * @note The scalar and string factories initialize the selected payload. Other payloads keep their default values.
+ * @warning Address values borrow the script storage, engine, and adapter. Use them only while those remain valid.
+ */
 struct Value
 {
+    /** @brief Selects which payload corresponds to the result. */
     ValueKind kind = ValueKind::Null;
+    /** @brief Stores the Boolean result when the kind is Bool. */
     bool bVal = false;
+    /** @brief Stores the signed integer result when the kind is Int. */
     int64_t iVal = 0;
+    /** @brief Stores the unsigned integer result when the kind is UInt. */
     uint64_t uVal = 0;
+    /** @brief Stores the floating-point result when the kind is Float. */
     double fVal = 0.0;
+    /** @brief Owns the string bytes when the kind is String. */
     std::string sVal;
 
-    // For Address kind:
+    /** @brief Points to the value or handle slot when the kind is Address. */
     void* addr = nullptr;
+    /** @brief Carries the AngelScript type ID for an address and can also record a cast's target type. */
     int typeId = 0;
+    /** @brief Requests slot dereferencing even when the type ID has no handle flags. */
     bool isHandle = false;
+    /** @brief Supplies borrowed engine metadata for an address. */
     asIScriptEngine* engine = nullptr;
+    /** @brief Supplies borrowed host inspection operations for an address. */
     const asIDBHostAdapter* adapter = nullptr;
 
+    /**
+     * @brief Creates the sentinel value used for null literals and failed lookups.
+     * @return A result with kind Null.
+     */
     static Value MakeNull()
     {
         Value v;
@@ -56,6 +78,10 @@ struct Value
         return v;
     }
 
+    /**
+     * @brief Stores the truth value in bVal for logical tests and Boolean equality.
+     * @param[in] b Value returned by IsTruthy().
+     */
     static Value MakeBool(bool b)
     {
         Value v;
@@ -64,6 +90,10 @@ struct Value
         return v;
     }
 
+    /**
+     * @brief Stores the operand in iVal for signed arithmetic and bitwise operations.
+     * @param[in] i Value to store. Zero is false in truth tests.
+     */
     static Value MakeInt(int64_t i)
     {
         Value v;
@@ -72,6 +102,10 @@ struct Value
         return v;
     }
 
+    /**
+     * @brief Stores the operand in uVal, which relational comparisons convert to double.
+     * @param[in] u Value to store. ToString() renders it as unsigned decimal text.
+     */
     static Value MakeUInt(uint64_t u)
     {
         Value v;
@@ -80,6 +114,10 @@ struct Value
         return v;
     }
 
+    /**
+     * @brief Stores the operand in fVal for floating-point arithmetic and comparisons.
+     * @param[in] f Value to store. Zero and NaN are false in truth tests.
+     */
     static Value MakeFloat(double f)
     {
         Value v;
@@ -88,6 +126,10 @@ struct Value
         return v;
     }
 
+    /**
+     * @brief Moves the text into sVal, which owns the bytes used for comparison and concatenation.
+     * @param[in] s Text that ToString() returns verbatim.
+     */
     static Value MakeString(std::string s)
     {
         Value v;
@@ -96,6 +138,15 @@ struct Value
         return v;
     }
 
+    /**
+     * @brief Creates a result that refers to existing AngelScript storage.
+     * @param[in] ptr Address of the value or handle slot, which may be null.
+     * @param[in] typeId AngelScript type ID of the inspected value.
+     * @param[in] isHandle Whether ptr refers to a handle slot.
+     * @param[in] engine Engine used for type and property lookup.
+     * @param[in] adapter Host inspection implementation used for registered types.
+     * @return An Address result borrowing the supplied dependencies.
+     */
     static Value MakeAddress(void* ptr, int typeId, bool isHandle, asIScriptEngine* engine,
                              const asIDBHostAdapter& adapter)
     {
@@ -109,6 +160,10 @@ struct Value
         return v;
     }
 
+    /**
+     * @brief Resolves the address of a value, loading the target from a handle slot when needed.
+     * @return The borrowed value address, or null for a null result, missing address, or unresolved handle.
+     */
     void* ResolvePointer() const
     {
         if (kind == ValueKind::Null || !addr)
@@ -120,6 +175,11 @@ struct Value
         return addr;
     }
 
+    /**
+     * @brief Applies the debugger's truth rules to the current representation.
+     * @return True for a true Boolean, nonzero number other than NaN, string other than empty, "false", or "0",
+     *     or an address that resolves to a non-null pointer.
+     */
     bool IsTruthy() const
     {
         switch (kind)
@@ -147,6 +207,10 @@ struct Value
         return IsTruthy();
     }
 
+    /**
+     * @brief Formats the type label used to display the expression result.
+     * @return A built-in kind label, a registered type name, or "object" for an address without type metadata.
+     */
     std::string GetTypeName() const
     {
         switch (kind)
@@ -174,22 +238,43 @@ struct Value
         return "unknown";
     }
 
+    /**
+     * @brief Looks up the registered AngelScript metadata associated with the type ID.
+     * @return Borrowed type information, or null if the engine, type ID, or registered type is absent.
+     */
     asITypeInfo* GetTypeInfo() const
     {
         return engine && typeId ? engine->GetTypeInfoById(typeId) : nullptr;
     }
 
+    /**
+     * @brief Checks whether the host adapter recognizes the stored type as a string.
+     * @return True if an adapter is present and recognizes the type.
+     */
     bool IsScriptString() const
     {
         return adapter && adapter->IsStringType(GetTypeInfo());
     }
 
+    /**
+     * @brief Asks the adapter to inspect a string for expression evaluation.
+     * @param[in] object Address of the host string object.
+     * @param[out] buffer Destination for bytes and a NUL terminator, or null for a length-only query.
+     * @param[in] capacity Destination size in bytes. Zero queries only the length.
+     * @param[out] length Full byte length reported by the adapter on success.
+     * @return True if an adapter is present and the read succeeds.
+     */
     bool ReadString(const void* object, char* buffer, size_t capacity, size_t& length) const
     {
         return adapter &&
                adapter->ReadString(GetTypeInfo(), object, buffer, capacity, length, asIDBInspection::Expression);
     }
 
+    /**
+     * @brief Formats the value as text for logging and expression comparisons.
+     * @return Scalar text, string bytes (possibly truncated for host strings), "null", or a hexadecimal object address.
+     *     An empty string can represent a string with no bytes.
+     */
     std::string ToString() const
     {
         switch (kind)
@@ -232,6 +317,11 @@ struct Value
         return "null";
     }
 
+    /**
+     * @brief Materializes supported primitives, enums, and host strings from an address.
+     * @return A copied value when supported, null when a present address fails to resolve, or the original value
+     *     otherwise.
+     */
     Value DereferenceIfAddress() const
     {
         if (kind != ValueKind::Address || !addr)
@@ -292,39 +382,78 @@ struct Value
     }
 };
 
+/**
+ * @brief Defines the evaluation interface for debugger expressions.
+ * @warning Evaluate against stable script state. Results can borrow memory from the inspected context.
+ */
 class Node
 {
   public:
+    /** @brief Allows expression trees to release derived nodes through the base type. */
     virtual ~Node() = default;
+    /**
+     * @brief Evaluates the expression against a script frame.
+     * @param[in] ctx Context whose variables may be inspected.
+     * @param[in] stackLevel Zero-based AngelScript call stack level for lookups.
+     * @param[in] adapter Host inspection implementation for registered types.
+     * @return The expression result. A Null value may represent a null literal or an unresolved operation.
+     */
     virtual Value Evaluate(asIScriptContext* ctx, asUINT stackLevel, const asIDBHostAdapter& adapter) const = 0;
 };
 
+/** @brief Shares ownership of an expression node between a parser result and its consumers. */
 using NodePtr = std::shared_ptr<Node>;
 
+/** @brief Stores a value to return independently of the inspected frame. */
 class LiteralNode : public Node
 {
     Value m_val;
 
   public:
+    /**
+     * @brief Stores the payload for a literal expression.
+     * @param[in] v Value to move into the node.
+     */
     explicit LiteralNode(Value v) : m_val(std::move(v))
     {
     }
-    Value Evaluate(asIScriptContext*, asUINT, const asIDBHostAdapter&) const override
+    /**
+     * @brief Returns the stored literal without consulting the script frame.
+     * @param[in] ctx Context supplied by the caller and unused for a literal.
+     * @param[in] stackLevel Frame supplied by the caller and unused for a literal.
+     * @param[in] adapter Host inspection implementation supplied by the caller and unused for a literal.
+     * @return A copy of the stored value, which can represent a null literal.
+     */
+    Value Evaluate([[maybe_unused]] asIScriptContext* ctx, [[maybe_unused]] asUINT stackLevel,
+                   [[maybe_unused]] const asIDBHostAdapter& adapter) const override
     {
         return m_val;
     }
 };
 
+/** @brief Resolves a name from the script frame, module, or engine. */
 class IdentifierNode : public Node
 {
     std::string m_name;
     std::string m_ns;
 
   public:
+    /**
+     * @brief Records the identifier and its optional qualifier for later lookup.
+     * @param[in] name Unqualified identifier to resolve.
+     * @param[in] ns Namespace qualifier, or enum type qualifier when looking up an enum entry.
+     */
     IdentifierNode(std::string name, std::string ns = "") : m_name(std::move(name)), m_ns(std::move(ns))
     {
     }
 
+    /**
+     * @brief Looks up an identifier, starting with locals and members for an unqualified name.
+     * @param[in] ctx Context used for frame and engine lookups.
+     * @param[in] stackLevel Zero-based AngelScript call stack level for lookups.
+     * @param[in] adapter Host inspection implementation for registered types.
+     * @return The resolved value or address, or Null for an invalid frame or no matching identifier.
+     */
     Value Evaluate(asIScriptContext* ctx, asUINT stackLevel, const asIDBHostAdapter& adapter) const override
     {
         if (!ctx || stackLevel >= ctx->GetCallstackSize())
@@ -452,29 +581,56 @@ class IdentifierNode : public Node
         return Value::MakeNull();
     }
 
+    /**
+     * @brief Looks up an object property or a supported container inspection member.
+     * @param[in] objVal Typed object address whose members are inspected.
+     * @param[in] memberName Property name or supported container inspection name.
+     * @param[in] engine Engine that supplies the object's registered type information.
+     * @param[in] adapter Host inspection implementation used during lookup.
+     * @return A property address or computed value, or Null if the object or member cannot be resolved.
+     */
     static Value ResolveMember(const Value& objVal, const std::string& memberName, asIScriptEngine* engine,
                                const asIDBHostAdapter& adapter);
 };
 
+/** @brief Lists the prefix operations recognized by the expression parser. */
 enum class UnaryOp
 {
+    /** @brief Negates the operand's truth value. */
     Not,
+    /** @brief Negates the floating-point or signed integer payload, casting an unsigned operand to int64_t first. */
     Neg,
+    /** @brief Passes through the dereferenced operand. */
     Pos,
+    /** @brief Complements every bit in the signed integer payload. */
     BitNot,
+    /** @brief Represents the handle-of token, which passes through the dereferenced operand. */
     HandleOf
 };
 
+/** @brief Applies a prefix operator to a single expression. */
 class UnaryOpNode : public Node
 {
     UnaryOp m_op;
     NodePtr m_child;
 
   public:
+    /**
+     * @brief Pairs a prefix operator with its operand.
+     * @param[in] op Operation to apply to the operand.
+     * @param[in] child Operand node to retain and evaluate.
+     */
     UnaryOpNode(UnaryOp op, NodePtr child) : m_op(op), m_child(std::move(child))
     {
     }
 
+    /**
+     * @brief Evaluates the operand and applies the configured unary operation.
+     * @param[in] ctx Context used for frame and engine lookups.
+     * @param[in] stackLevel Zero-based AngelScript call stack level for lookups.
+     * @param[in] adapter Host inspection implementation for registered types.
+     * @return The computed value or passed-through operand, or Null for an unrecognized operation.
+     */
     Value Evaluate(asIScriptContext* ctx, asUINT stackLevel, const asIDBHostAdapter& adapter) const override
     {
         Value v = m_child->Evaluate(ctx, stackLevel, adapter).DereferenceIfAddress();
@@ -499,36 +655,52 @@ class UnaryOpNode : public Node
     }
 };
 
+/** @brief Lists the infix operations recognized by the expression parser. */
 enum class BinaryOp
 {
-    // Logical
+    /** @brief Tests whether either operand is truthy. A truthy left operand skips the right. */
     Or,
+    /** @brief Tests whether both operands are truthy. A falsy left operand skips the right. */
     And,
-    // Bitwise
+    /** @brief Sets each result bit that is set in either signed integer payload. */
     BitOr,
+    /** @brief Sets each result bit that is set in exactly one signed integer payload. */
     BitXor,
+    /** @brief Sets each result bit that is set in both signed integer payloads. */
     BitAnd,
-    // Equality & Identity
+    /** @brief Tests whether the values compare equal after dereferencing. */
     Equal,
+    /** @brief Inverts the value equality test. */
     NotEqual,
+    /** @brief Tests whether resolved addresses match, treating non-Address operands as null pointers. */
     Is,
+    /** @brief Inverts the address identity test. */
     NotIs,
-    // Relational
+    /** @brief Tests whether the left value is below the right, using lexicographic order for two strings. */
     Less,
+    /** @brief Tests whether the left value is at most the right, using lexicographic order for two strings. */
     LessEqual,
+    /** @brief Tests whether the left value is above the right, using lexicographic order for two strings. */
     Greater,
+    /** @brief Tests whether the left value is at least the right, using lexicographic order for two strings. */
     GreaterEqual,
-    // Shifts
+    /** @brief Shifts the signed integer payload left by the low six bits of the right payload. */
     Shl,
+    /** @brief Shifts the signed integer payload right by the low six bits of the right payload. */
     Shr,
-    // Additive & Multiplicative
+    /** @brief Adds numeric payloads or concatenates rendered operands when either is a string. */
     Add,
+    /** @brief Subtracts the right numeric payload from the left. */
     Sub,
+    /** @brief Multiplies the numeric payloads. */
     Mul,
+    /** @brief Divides the left numeric payload by the right, with zero as the fallback for a zero divisor. */
     Div,
+    /** @brief Computes the signed integer remainder, with zero as the fallback for a zero divisor. */
     Mod
 };
 
+/** @brief Combines two expressions with a binary operator. */
 class BinaryOpNode : public Node
 {
     BinaryOp m_op;
@@ -536,11 +708,24 @@ class BinaryOpNode : public Node
     NodePtr m_right;
 
   public:
+    /**
+     * @brief Pairs an infix operator with its left and right operands.
+     * @param[in] op Operation to apply to the operands.
+     * @param[in] left First operand, which can determine a logical result on its own.
+     * @param[in] right Second operand, evaluated when required by the operation.
+     */
     BinaryOpNode(BinaryOp op, NodePtr left, NodePtr right)
         : m_op(op), m_left(std::move(left)), m_right(std::move(right))
     {
     }
 
+    /**
+     * @brief Evaluates the binary operation, short-circuiting logical AND and OR.
+     * @param[in] ctx Context used for frame and engine lookups.
+     * @param[in] stackLevel Zero-based AngelScript call stack level for lookups.
+     * @param[in] adapter Host inspection implementation for registered types.
+     * @return The computed result, or Null for an unrecognized operation. A zero divisor produces numeric zero.
+     */
     Value Evaluate(asIScriptContext* ctx, asUINT stackLevel, const asIDBHostAdapter& adapter) const override
     {
         // Short-circuiting logical operators:
@@ -702,16 +887,30 @@ class BinaryOpNode : public Node
     }
 };
 
+/** @brief Resolves a named member on the object produced by a subexpression. */
 class MemberAccessNode : public Node
 {
     NodePtr m_target;
     std::string m_member;
 
   public:
+    /**
+     * @brief Records a target expression and member lookup name.
+     * @param[in] target Expression that supplies the object to inspect.
+     * @param[in] member Property name or supported container inspection name.
+     */
     MemberAccessNode(NodePtr target, std::string member) : m_target(std::move(target)), m_member(std::move(member))
     {
     }
 
+    /**
+     * @brief Evaluates the target, resolves the member, and materializes supported member values.
+     * @param[in] ctx Context used for frame and engine lookups.
+     * @param[in] stackLevel Zero-based AngelScript call stack level for lookups.
+     * @param[in] adapter Host inspection implementation for registered types.
+     * @return The member value or address, or Null if lookup fails or a non-null handle slot resolves to null.
+     * @note A property lookup that succeeds with a null storage pointer returns an Address with that pointer.
+     */
     Value Evaluate(asIScriptContext* ctx, asUINT stackLevel, const asIDBHostAdapter& adapter) const override
     {
         Value obj = m_target->Evaluate(ctx, stackLevel, adapter);
@@ -720,16 +919,32 @@ class MemberAccessNode : public Node
     }
 };
 
+/** @brief Resolves indexed values through host string, array, and numeric inspection. */
 class IndexAccessNode : public Node
 {
     NodePtr m_target;
     NodePtr m_index;
 
   public:
+    /**
+     * @brief Records the target expression and its index expression.
+     * @param[in] target Expression that supplies the object to index.
+     * @param[in] index Expression that supplies the requested position.
+     */
     IndexAccessNode(NodePtr target, NodePtr index) : m_target(std::move(target)), m_index(std::move(index))
     {
     }
 
+    /**
+     * @brief Evaluates the target and index and attempts to read the indexed entry.
+     * @param[in] ctx Context used for frame and engine lookups.
+     * @param[in] stackLevel Zero-based AngelScript call stack level for lookups.
+     * @param[in] adapter Host inspection implementation for registered types.
+     * @return A string byte as an integer, an array element or address, a numeric component, or Null if no value
+     *     was resolved. A successful array read with a null storage pointer returns an Address with that pointer.
+     * @note Address-backed string indexing uses ToString(). It can truncate to 511 bytes and falls back to the
+     *     hexadecimal address text when the adapter cannot read the string.
+     */
     Value Evaluate(asIScriptContext* ctx, asUINT stackLevel, const asIDBHostAdapter& adapter) const override
     {
         Value obj = m_target->Evaluate(ctx, stackLevel, adapter);
@@ -772,16 +987,29 @@ class IndexAccessNode : public Node
     }
 };
 
+/** @brief Updates an expression result with a registered AngelScript type ID. */
 class CastNode : public Node
 {
     std::string m_typeName;
     NodePtr m_child;
 
   public:
+    /**
+     * @brief Records a cast target name and the expression it applies to.
+     * @param[in] typeName Registered type name to look up in the current engine.
+     * @param[in] child Expression whose resulting type ID may be changed.
+     */
     CastNode(std::string typeName, NodePtr child) : m_typeName(std::move(typeName)), m_child(std::move(child))
     {
     }
 
+    /**
+     * @brief Evaluates the operand and replaces its type ID if the named type exists.
+     * @param[in] ctx Context used for frame and engine lookups.
+     * @param[in] stackLevel Zero-based AngelScript call stack level for lookups.
+     * @param[in] adapter Host inspection implementation for registered types.
+     * @return The operand result, including a Null result if the operand produced one.
+     */
     Value Evaluate(asIScriptContext* ctx, asUINT stackLevel, const asIDBHostAdapter& adapter) const override
     {
         Value v = m_child->Evaluate(ctx, stackLevel, adapter);
@@ -906,7 +1134,12 @@ inline Value IdentifierNode::ResolveMember(const Value& objVal, const std::strin
     return Value::MakeNull();
 }
 
-// Pratt / Recursive-Descent Expression Parser
+/**
+ * @brief Builds debugger expression nodes using operator precedence.
+ * @warning Keep the source bytes alive while parsing. A nonempty view must have a readable NUL immediately after
+ *     its last byte because numeric conversions read from pointers into the backing buffer.
+ * @note Parsing advances the mutable cursor.
+ */
 class Parser
 {
     std::string_view m_src;
@@ -944,20 +1177,39 @@ class Parser
     }
 
   public:
+    /**
+     * @brief Initializes the parser at the beginning of an expression.
+     * @param[in] src Borrowed expression text. For a nonempty view, the byte immediately after its contents is NUL.
+     */
     explicit Parser(std::string_view src) : m_src(src)
     {
     }
 
+    /**
+     * @brief Exposes the parser's diagnostic storage.
+     * @return A reference to the parser's diagnostic string, which the current parser leaves empty.
+     * @note The string belongs to the parser.
+     */
     const std::string& error() const
     {
         return m_error;
     }
 
+    /**
+     * @brief Parses an expression prefix from the current cursor. Trailing input is permitted.
+     * @return The resulting node, if any. Empty and malformed prefixes can still produce a node.
+     */
     NodePtr ParseExpression()
     {
         return ParseLogicalOr();
     }
 
+    /**
+     * @brief Parses an expression and checks for unconsumed input after skipping trailing whitespace.
+     * @return The resulting node, or a diagnostic for a zero-length view, a missing node, or unconsumed input.
+     * @note A successful result can contain an empty identifier for whitespace-only input or a node for an
+     *     expression with a missing closing parenthesis, such as "(1".
+     */
     asIDBExpected<NodePtr> Parse()
     {
         SkipWhitespace();
@@ -1351,25 +1603,42 @@ class Parser
     }
 };
 
-// Hit-Condition Pre-compiled Rule
+/** @brief Specifies how a breakpoint's hit count is compared with the configured target. */
 enum class HitOp
 {
+    /** @brief Allows a breakpoint hit at any count. */
     AlwaysTrue,
+    /** @brief Requires an exact count specified as a bare number. */
     Exact,
+    /** @brief Tests for equality. The parser selects this for the == prefix. */
     Equal,
+    /** @brief Requires the count to differ from the target. */
     NotEqual,
+    /** @brief Requires a count strictly above the target. */
     Greater,
+    /** @brief Allows a count at or above the target. */
     GreaterEqual,
+    /** @brief Requires a count strictly below the target. */
     Less,
+    /** @brief Allows a count at or below the target. */
     LessEqual,
+    /** @brief Requires the count to be a multiple of a positive target. */
     Modulo
 };
 
+/** @brief Stores the operation and threshold used by a breakpoint hit condition. */
 struct HitCondition
 {
+    /** @brief Selects the comparison applied to the running hit count. */
     HitOp op = HitOp::AlwaysTrue;
+    /** @brief Stores the comparison threshold or modulo divisor. */
     int target = 0;
 
+    /**
+     * @brief Builds a hit-count rule from a decimal number with an optional comparison or modulo prefix.
+     * @param[in] cond Condition text with a NUL-terminated numeric suffix for decimal conversion.
+     * @return The parsed rule. Empty input or input containing only spaces and tabs passes every hit.
+     */
     static HitCondition Parse(std::string_view cond)
     {
         HitCondition hc;
@@ -1427,6 +1696,11 @@ struct HitCondition
         return hc;
     }
 
+    /**
+     * @brief Tests whether the current hit count satisfies the rule.
+     * @param[in] hitCount Running count of breakpoint hits.
+     * @return True if the comparison passes. Modulo rules with a nonpositive divisor always fail.
+     */
     bool Evaluate(int hitCount) const
     {
         switch (op)
@@ -1454,16 +1728,24 @@ struct HitCondition
     }
 };
 
-// Logpoint Pre-compiled Template
+/** @brief Stores the literal and expression segments of a logpoint message. */
 struct LogTemplate
 {
+    /** @brief Holds one part of a message in its original order. */
     struct Segment
     {
+        /** @brief Marks a segment originating from braces in the message. */
         bool isExpr = false;
+        /** @brief Stores the literal bytes appended when there is no expression to evaluate. */
         std::string text;
+        /**
+         * @brief Points to the node parsed from the interpolation, or is null when there is no node.
+         * @note Interpolations parse only an expression prefix. Malformed text can still produce a node.
+         */
         NodePtr ast;
     };
 
+    /** @brief Stores message segments in the order they are appended. */
     std::vector<Segment> segments;
 
     bool empty() const
@@ -1471,6 +1753,12 @@ struct LogTemplate
         return segments.empty();
     }
 
+    /**
+     * @brief Builds a template from literal text and expressions delimited by braces.
+     * @param[in] msg Logpoint message with a closing brace for each opening brace.
+     * @return The stored segments, or an empty template if the message is empty.
+     * @warning An opening brace without a later closing brace prevents the parser from advancing.
+     */
     static LogTemplate Parse(std::string_view msg)
     {
         LogTemplate lt;
@@ -1506,6 +1794,13 @@ struct LogTemplate
         return lt;
     }
 
+    /**
+     * @brief Appends the literal segments and rendered expression results to form the log message.
+     * @param[in] ctx Context used for frame and engine lookups.
+     * @param[in] stackLevel Zero-based AngelScript call stack level for lookups.
+     * @param[in] adapter Host inspection implementation for registered types.
+     * @return Rendered message, which can be empty when no segment contributes text.
+     */
     std::string Evaluate(asIScriptContext* ctx, asUINT stackLevel, const asIDBHostAdapter& adapter) const
     {
         std::string res;

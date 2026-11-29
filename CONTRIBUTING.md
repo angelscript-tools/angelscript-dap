@@ -31,6 +31,8 @@ ctest --test-dir build
 
 C++20 with RAII and smart pointers. Follow `.editorconfig` (4 spaces, LF). Format C++ with `clang-format -i` and ignore format-only commits listed in `.git-blame-ignore-revs` via `git config blame.ignoreRevsFile .git-blame-ignore-revs`. Format Python with `ruff format`.
 
+Public declarations carry Doxygen comments in English.
+
 ## License
 
 By contributing you agree that your work is released under the [MIT License](LICENSE).

@@ -111,7 +111,8 @@ class asIDBDAPClient
         session->registerHandler([&](const dap::AttachRequest& request) { return this->HandleRequest(request); });
         // The VS Code adapter has already spawned the host before sending launch.
         if (acceptLaunch)
-            session->registerHandler([](const dap::LaunchRequest&) { return dap::LaunchResponse{}; });
+            session->registerHandler([]([[maybe_unused]] const dap::LaunchRequest& request)
+                                     { return dap::LaunchResponse{}; });
         session->registerHandler([&](const dap::BreakpointLocationsRequest& request)
                                  { return this->HandleRequest(request); });
         session->registerHandler([&](const dap::LoadedSourcesRequest& response)
@@ -129,7 +130,8 @@ class asIDBDAPClient
                                      { OnResponseSent(response); });
         session->registerSentHandler([&](const dap::ResponseOrError<dap::ConfigurationDoneResponse>& response)
                                      { OnResponseSent(response); });
-        session->registerSentHandler([&](const dap::ResponseOrError<dap::DisconnectResponse>&) { terminate = true; });
+        session->registerSentHandler([&]([[maybe_unused]] const dap::ResponseOrError<dap::DisconnectResponse>& response)
+                                     { terminate = true; });
 
         session->bind(socket, [this] { transport_closed = true; });
     }
